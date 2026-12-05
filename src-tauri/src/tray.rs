@@ -8,8 +8,9 @@ use crate::windows;
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let screen = MenuItem::with_id(app, "screen", "Lihat Layar", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit shortcutAI", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings, &quit])?;
+    let menu = Menu::with_items(app, &[&screen, &settings, &quit])?;
 
     let icon = app
         .default_window_icon()
@@ -19,11 +20,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .unwrap_or_else(fallback_icon);
 
     let builder = TrayIconBuilder::with_id("main")
-        .tooltip("shortcutAI — Ctrl+Shift+Q")
+        .tooltip("shortcutAI — Ctrl+Shift+Q / Ctrl+Shift+S")
         .icon(icon)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
+            "screen" => crate::screen::open(app),
             "settings" => windows::show_settings(app),
             "quit" => app.exit(0),
             _ => {}

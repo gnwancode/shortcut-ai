@@ -1,35 +1,69 @@
-﻿//! shortcutAI — Tauri application shell.
+//! shortcutAI — Tauri application shell.
 
 mod clipboard;
 mod commands;
 mod logging;
 mod platform;
+mod screen;
 mod state;
 mod tray;
 mod windows;
 
+use std::str::FromStr;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
 use state::AppState;
 
-/// Normalize the Electron-style hotkey for the global-shortcut plugin.
-pub fn register_hotkey(app: &AppHandle, hotkey: &str) -> bool {
-    let normalized = hotkey.replace("CommandOrControl", "CmdOrCtrl");
+fn normalize_hotkey(hotkey: &str) -> String {
+    hotkey.replace("CommandOrControl", "CmdOrCtrl")
+}
+
+fn shortcut_matches(shortcut: &Shortcut, setting: &str) -> bool {
+    Shortcut::from_str(&normalize_hotkey(setting))
+        .map(|parsed| parsed == *shortcut)
+        .unwrap_or(false)
+}
+
+/// Register the clipboard and screen hotkeys. Returns false when at least one
+/// registration failed (usually because another app owns the combination).
+pub fn register_hotkeys(
+    app: &AppHandle,
+    clipboard_hotkey: &str,
+    screen_hotkey: &str,
+    screen_enabled: bool,
+) -> bool {
     let manager = app.global_shortcut();
     let _ = manager.unregister_all();
-    match manager.register(normalized.as_str()) {
+
+    let clipboard = normalize_hotkey(clipboard_hotkey);
+    let mut ok = match manager.register(clipboard.as_str()) {
         Ok(()) => {
-            tracing::info!(hotkey = %normalized, "global hotkey registered");
+            tracing::info!(hotkey = %clipboard, "clipboard hotkey registered");
             true
         }
         Err(err) => {
-            tracing::error!(hotkey = %normalized, error = %err, "global hotkey registration failed");
+            tracing::error!(hotkey = %clipboard, error = %err, "clipboard hotkey registration failed");
             false
         }
+    };
+
+    if screen_enabled {
+        let screen = normalize_hotkey(screen_hotkey);
+        if screen != clipboard {
+            match manager.register(screen.as_str()) {
+                Ok(()) => tracing::info!(hotkey = %screen, "screen hotkey registered"),
+                Err(err) => {
+                    tracing::error!(hotkey = %screen, error = %err, "screen hotkey registration failed");
+                    ok = false;
+                }
+            }
+        }
     }
+
+    ok
 }
 
 pub fn run() {
@@ -53,9 +87,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        windows::toggle_popup(app);
+                        let state = app.state::<AppState>();
+                        let settings = state.core.config.settings();
+                        if settings.screen_enabled
+                            && shortcut_matches(shortcut, &settings.screen_hotkey)
+                        {
+                            screen::open(app);
+                        } else if shortcut_matches(shortcut, &settings.hotkey) {
+                            windows::toggle_popup(app);
+                        }
                     }
                 })
                 .build(),
@@ -77,6 +119,16 @@ pub fn run() {
             commands::toggle_popup,
             commands::run_action,
             commands::cancel_action,
+            commands::open_screen,
+            commands::retry_screen,
+            commands::get_screen_context,
+            commands::get_screen_actions,
+            commands::get_screen_notice,
+            commands::get_screen_action_payload,
+            commands::execute_screen_action,
+            commands::run_screen_action,
+            commands::deny_screen_app,
+            commands::close_screen,
             commands::copy_text,
             commands::paste_text,
             commands::save_text_file,
@@ -100,14 +152,32 @@ pub fn run() {
             windows::create_popup(&handle)?;
             tray::create(&handle)?;
 
-            let hotkey = setup_core.config.settings().hotkey;
-            if !register_hotkey(&handle, &hotkey) {
-                register_hotkey(&handle, "CmdOrCtrl+Shift+Q");
+            let settings = setup_core.config.settings();
+            if !register_hotkeys(
+                &handle,
+                &settings.hotkey,
+                &settings.screen_hotkey,
+                settings.screen_enabled,
+            ) {
+                let _ = register_hotkeys(&handle, "CmdOrCtrl+Shift+Q", "CmdOrCtrl+Shift+S", true);
             }
 
             if first_run {
                 windows::show_settings(&handle);
             }
+
+            // Expired screen thumbnails are deleted hourly (and on startup).
+            let cleanup_core = setup_core.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+                    if let Ok(count) = cleanup_core.history.cleanup_thumbs() {
+                        if count > 0 {
+                            tracing::info!(count, "expired screen thumbnails removed");
+                        }
+                    }
+                }
+            });
 
             tracing::info!(
                 elapsed_ms = started.elapsed().as_millis() as u64,

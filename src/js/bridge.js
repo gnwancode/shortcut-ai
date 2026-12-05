@@ -51,6 +51,23 @@
     // Shell
     openExternal: (url) => call('open_external', { url: String(url ?? '') }),
 
+    // Context Capsule
+    openScreen: () => call('open_screen'),
+    getScreenContext: () => call('get_screen_context'),
+    getScreenActions: () => call('get_screen_actions'),
+  getScreenNotice: () => call('get_screen_notice'),
+    getScreenActionPayload: () => call('get_screen_action_payload'),
+    executeScreenAction: (opts) =>
+      call('execute_screen_action', {
+        sessionId: opts?.sessionId,
+        actionId: opts?.actionId,
+        userPrompt: opts?.userPrompt ?? null,
+        includeImage: !!opts?.includeImage,
+      }),
+    denyScreenApp: (app) => call('deny_screen_app', { appName: String(app ?? '') }),
+    closeScreen: () => call('close_screen'),
+  retryScreen: () => call('retry_screen'),
+
     // Payload fallbacks (the event may fire before the listener is attached)
     getClipboardPayload: () => call('get_clipboard_payload'),
     getActionPayload: () => call('get_action_payload'),
@@ -67,6 +84,21 @@
     },
     onSettingsChanged: (callback) => {
       listen('settings-changed', () => callback());
+    },
+    onScreenLoading: (callback) => {
+      listen('screen-loading', (event) => callback(event.payload));
+    },
+    onScreenContext: (callback) => {
+      listen('screen-context', (event) => callback(event.payload));
+    },
+    onScreenError: (callback) => {
+      listen('screen-error', (event) => callback(event.payload));
+    },
+    onScreenDenied: (callback) => {
+      listen('screen-denied', (event) => callback(event.payload));
+    },
+    onScreenAction: (callback) => {
+      listen('screen-action', (event) => callback(event.payload));
     },
   };
 })();

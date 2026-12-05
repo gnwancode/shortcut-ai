@@ -10,11 +10,12 @@ use tauri::{
 
 use crate::clipboard;
 use crate::platform;
-use crate::state::{ActionPayload, AppState};
+use crate::state::{ActionPayload, AppState, ScreenActionPayload, ScreenLoading};
 
 pub const POPUP: &str = "popup";
 pub const RESULT: &str = "result";
 pub const SETTINGS: &str = "settings";
+pub const SCREEN: &str = "screen";
 
 pub fn create_popup(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("pages/popup.html".into()))
@@ -45,6 +46,28 @@ pub fn create_result(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .build()
 }
 
+pub fn create_screen(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let window =
+        WebviewWindowBuilder::new(app, SCREEN, WebviewUrl::App("pages/screen.html".into()))
+            .title("shortcutAI — Screen")
+            .inner_size(360.0, 540.0)
+            .min_inner_size(320.0, 420.0)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(true)
+            .visible(false)
+            .build()?;
+
+    // The capsule must never appear in the screenshot it is analysing.
+    if let Ok(hwnd) = window.hwnd() {
+        platform::exclude_from_capture(hwnd.0 as isize);
+    }
+    Ok(window)
+}
+
 pub fn ensure_popup(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(POPUP)
         .or_else(|| create_popup(app).ok())
@@ -53,6 +76,19 @@ pub fn ensure_popup(app: &AppHandle) -> Option<WebviewWindow> {
 pub fn ensure_result(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(RESULT)
         .or_else(|| create_result(app).ok())
+}
+
+pub fn ensure_screen(app: &AppHandle) -> Option<WebviewWindow> {
+    if let Some(window) = app.get_webview_window(SCREEN) {
+        return Some(window);
+    }
+    match create_screen(app) {
+        Ok(window) => Some(window),
+        Err(err) => {
+            tracing::error!(?err, "failed to create screen window");
+            None
+        }
+    }
 }
 
 pub fn toggle_popup(app: &AppHandle) {
@@ -94,12 +130,58 @@ pub fn hide_popup(app: &AppHandle) {
     }
 }
 
+pub fn hide_screen(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(SCREEN) {
+        let _ = window.hide();
+    }
+}
+
+pub fn show_screen_capsule(app: &AppHandle, loading: Option<ScreenLoading>) {
+    let Some(window) = ensure_screen(app) else {
+        return;
+    };
+    hide_popup(app);
+    position_near_cursor(&window, 14);
+    let _ = window.show();
+    let _ = window.set_focus();
+    if let Some(loading) = loading {
+        let _ = window.emit("screen-loading", loading);
+    }
+}
+
+pub fn show_screen_result(app: &AppHandle, payload: ScreenActionPayload) {
+    let window = ensure_result(app);
+    hide_screen(app);
+    hide_popup(app);
+
+    let Some(window) = window else {
+        return;
+    };
+    if let Ok(mut slot) = app.state::<AppState>().screen_action.lock() {
+        *slot = Some(payload.clone());
+    }
+    if let Ok(mut slot) = app.state::<AppState>().action_payload.lock() {
+        *slot = None;
+    }
+
+    position_near_cursor(&window, 18);
+    let _ = window.show();
+    let _ = window.set_focus();
+    let _ = window.emit("screen-action", payload);
+}
+
 pub fn show_result(app: &AppHandle, payload: ActionPayload) {
     // Build (or reuse) the result window before hiding the popup, so the
     // transition has no empty-desktop gap. First creation costs ~300 ms, which
     // is negligible next to the model's own latency.
     let window = ensure_result(app);
+    hide_screen(app);
     hide_popup(app);
+
+    if let Ok(mut slot) = app.state::<AppState>().screen_action.lock() {
+        *slot = None;
+    }
+
     let Some(window) = window else {
         return;
     };

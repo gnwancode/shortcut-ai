@@ -89,6 +89,59 @@ function executeActionStream(params, onChunk, onDone, onError) {
   };
 }
 
+/**
+ * Execute a Context Capsule action with streaming. The screen context and the
+ * full screenshot stay in Rust; only the answer chunks cross the channel.
+ */
+function executeScreenActionStream(payload, onChunk, onDone, onError) {
+  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+  const channel = new Channel();
+  let settled = false;
+  let totalChars = 0;
+
+  channel.onmessage = (event) => {
+    if (settled) return;
+    if (event.type === 'chunk') {
+      totalChars += event.text.length;
+      if (totalChars > MAX_STREAM_CHARS) {
+        settled = true;
+        invoke('cancel_action', { requestId }).catch(() => {});
+        onError?.(new Error('Response truncated: exceeded 200k char limit'));
+        return;
+      }
+      onChunk?.(event.text);
+    } else if (event.type === 'done') {
+      settled = true;
+      onDone?.();
+    } else if (event.type === 'error') {
+      settled = true;
+      onError?.(new Error(event.message));
+    }
+  };
+
+  invoke('run_screen_action', {
+    sessionId: payload.session_id,
+    actionId: payload.action_id,
+    userPrompt: payload.user_prompt || null,
+    includeImage: !!payload.include_image,
+    requestId,
+    stream: STREAM_ENABLED,
+    onEvent: channel,
+  }).catch((error) => {
+    if (settled) return;
+    settled = true;
+    onError?.(error instanceof Error ? error : new Error(String(error)));
+  });
+
+  return {
+    abort() {
+      if (settled) return;
+      settled = true;
+      invoke('cancel_action', { requestId }).catch(() => {});
+    },
+  };
+}
+
 // --- Settings ---------------------------------------------------------------
 
 async function getSettings() {

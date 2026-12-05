@@ -1,11 +1,15 @@
 //! Tauri commands — the only surface the renderer can call.
 
+use std::collections::HashMap;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
+use base64::Engine;
 use rightclick_core::actions::{DetectResult, RunOutcome, RunRequest};
 use rightclick_core::config::CustomPrompt;
 use rightclick_core::history::{HistoryDetail, HistoryItem};
 use rightclick_core::provider::ProviderStatus;
+use rightclick_core::{App as CoreApp, RunExtras};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::ipc::Channel;
@@ -14,7 +18,10 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use tokio_util::sync::CancellationToken;
 
-use crate::state::{ActionPayload, AppState, ClipboardPayload};
+use crate::screen;
+use crate::state::{
+    ActionPayload, AppState, ClipboardPayload, ScreenActionPayload, ScreenActionView, ScreenView,
+};
 use crate::{platform, windows};
 
 #[derive(Clone, Serialize)]
@@ -46,19 +53,37 @@ pub async fn update_settings(
     state: State<'_, AppState>,
     patch: Value,
 ) -> Result<Value, String> {
-    let before = state.core.config.settings().hotkey;
+    let before = state.core.config.settings();
     let view = state
         .core
         .update_settings(patch)
         .map_err(|err| err.to_string())?;
-    let after = state.core.config.settings().hotkey;
+    let after = state.core.config.settings();
 
-    if before != after && !crate::register_hotkey(&app, &after) {
-        let _ = crate::register_hotkey(&app, &before);
-        let _ = state.core.update_settings(json!({ "hotkey": before }));
-        return Err(format!(
-            "Hotkey '{after}' tidak bisa didaftarkan (mungkin dipakai aplikasi lain)"
-        ));
+    let hotkeys_changed = before.hotkey != after.hotkey
+        || before.screen_hotkey != after.screen_hotkey
+        || before.screen_enabled != after.screen_enabled;
+
+    if hotkeys_changed
+        && !crate::register_hotkeys(
+            &app,
+            &after.hotkey,
+            &after.screen_hotkey,
+            after.screen_enabled,
+        )
+    {
+        let _ = crate::register_hotkeys(
+            &app,
+            &before.hotkey,
+            &before.screen_hotkey,
+            before.screen_enabled,
+        );
+        let _ = state.core.update_settings(json!({
+            "hotkey": before.hotkey,
+            "screen_hotkey": before.screen_hotkey,
+            "screen_enabled": before.screen_enabled,
+        }));
+        return Err("Hotkey tidak bisa didaftarkan (mungkin dipakai aplikasi lain)".to_string());
     }
 
     let _ = app.emit("settings-changed", ());
@@ -181,6 +206,27 @@ pub async fn run_action(
 ) -> Result<RunOutcome, String> {
     let core = state.core.clone();
     let cancellations = state.cancellations.clone();
+    run_request(
+        core,
+        cancellations,
+        request,
+        request_id,
+        stream,
+        on_event,
+        RunExtras::default(),
+    )
+    .await
+}
+
+async fn run_request(
+    core: Arc<CoreApp>,
+    cancellations: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    request: RunRequest,
+    request_id: String,
+    stream: bool,
+    on_event: Channel<StreamEvent>,
+    extras: RunExtras,
+) -> Result<RunOutcome, String> {
     let cancel = CancellationToken::new();
     if let Ok(mut map) = cancellations.lock() {
         map.insert(request_id.clone(), cancel.clone());
@@ -191,9 +237,10 @@ pub async fn run_action(
         let task_core = core.clone();
         let task_request = request.clone();
         let task_cancel = cancel.clone();
+        let task_extras = extras.clone();
         let task = tauri::async_runtime::spawn(async move {
             task_core
-                .stream_action(&task_request, tx, &task_cancel)
+                .stream_action(&task_request, tx, &task_cancel, &task_extras)
                 .await
         });
 
@@ -209,7 +256,7 @@ pub async fn run_action(
             Err(err) => Err(rightclick_core::Error::msg(format!("task failed: {err}"))),
         }
     } else {
-        core.complete_action(&request, &cancel).await
+        core.complete_action(&request, &cancel, &extras).await
     };
 
     if let Ok(mut map) = cancellations.lock() {
@@ -236,6 +283,109 @@ pub async fn run_action(
             Err(message)
         }
     }
+}
+
+// --- Context Capsule --------------------------------------------------------
+
+#[tauri::command]
+pub async fn open_screen(app: AppHandle) {
+    screen::open(&app);
+}
+
+#[tauri::command]
+pub fn retry_screen(app: AppHandle) {
+    screen::retry(&app);
+}
+
+#[tauri::command]
+pub fn get_screen_context(app: AppHandle) -> Option<ScreenView> {
+    screen::current_view(&app)
+}
+
+#[tauri::command]
+pub fn get_screen_actions(app: AppHandle) -> Vec<ScreenActionView> {
+    screen::actions(&app)
+}
+
+#[tauri::command]
+pub fn get_screen_notice(app: AppHandle) -> Option<serde_json::Value> {
+    screen::current_notice(&app)
+}
+
+#[tauri::command]
+pub fn get_screen_action_payload(state: State<'_, AppState>) -> Option<ScreenActionPayload> {
+    state
+        .screen_action
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone())
+}
+
+#[tauri::command]
+pub async fn execute_screen_action(
+    app: AppHandle,
+    session_id: String,
+    action_id: String,
+    user_prompt: Option<String>,
+    include_image: bool,
+) -> Result<(), String> {
+    screen::execute(&app, &session_id, &action_id, user_prompt, include_image)
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn run_screen_action(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    session_id: String,
+    action_id: String,
+    user_prompt: Option<String>,
+    include_image: bool,
+    request_id: String,
+    stream: bool,
+    on_event: Channel<StreamEvent>,
+) -> Result<RunOutcome, String> {
+    let core = state.core.clone();
+    let cancellations = state.cancellations.clone();
+    let plan = screen::prepare_run(&app, &session_id, &action_id, user_prompt, include_image)?;
+    let mut request = plan.request;
+
+    if plan.include_image {
+        let Some(image) = plan.image.clone() else {
+            return Err("Gambar layar tidak tersedia".to_string());
+        };
+        let jpeg = tauri::async_runtime::spawn_blocking(move || {
+            rightclick_context::capture::encode_jpeg(&image, 1280, 80)
+        })
+        .await
+        .map_err(|err| err.to_string())?
+        .ok_or_else(|| "Gagal mengompres gambar layar".to_string())?;
+        request.image_base64 = Some(base64::engine::general_purpose::STANDARD.encode(jpeg));
+    }
+
+    let extras = RunExtras {
+        thumb_jpeg: plan.thumb,
+    };
+    run_request(
+        core,
+        cancellations,
+        request,
+        request_id,
+        stream,
+        on_event,
+        extras,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn deny_screen_app(app: AppHandle, app_name: String) -> Result<(), String> {
+    screen::deny(&app, &app_name)
+}
+
+#[tauri::command]
+pub fn close_screen(app: AppHandle) {
+    screen::close(&app);
 }
 
 #[tauri::command]
@@ -329,8 +479,14 @@ pub async fn open_settings(app: AppHandle) {
 }
 
 #[tauri::command]
-pub async fn update_hotkey(app: AppHandle, hotkey: String) -> bool {
-    crate::register_hotkey(&app, &hotkey)
+pub fn update_hotkey(app: AppHandle, state: State<'_, AppState>, hotkey: String) -> bool {
+    let settings = state.core.config.settings();
+    crate::register_hotkeys(
+        &app,
+        &hotkey,
+        &settings.screen_hotkey,
+        settings.screen_enabled,
+    )
 }
 
 // --- History ----------------------------------------------------------------

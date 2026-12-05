@@ -3090,6 +3090,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "pollster"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
+
+[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3335,11 +3341,12 @@ dependencies = [
 
 [[package]]
 name = "rightclick-ai"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "futures-util",
  "image",
+ "rightclick-context",
  "rightclick-core",
  "serde",
  "serde_json",
@@ -3358,8 +3365,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightclick-context"
+version = "0.4.0"
+dependencies = [
+ "image",
+ "pollster",
+ "regex",
+ "serde",
+ "thiserror 2.0.21",
+ "tracing",
+ "uiautomation",
+ "windows",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "rightclick-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.23.1",
  "fernet",
@@ -4773,6 +4795,28 @@ dependencies = [
  "memoffset",
  "tempfile",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "uiautomation"
+version = "0.25.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4915ae07066ba748456eea8551a89b1f8b9bae7abf7de4a4ce26e80e9604aacb"
+dependencies = [
+ "uiautomation_derive",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "uiautomation_derive"
+version = "0.7.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8baf05e7430496612b91bca9ccf94a26898bef3500d0488efe0e9543327f928e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

@@ -15,6 +15,13 @@ const ACTION_META = {
   describe_image: { icon: '\u{1F5BC}\uFE0F', name: 'Jelaskan Gambar' },
   ocr: { icon: '\u{1F4C4}', name: 'Ekstrak Teks' },
   ask_ai: { icon: '\u{1F4AC}', name: 'Tanya AI' },
+  screen_explain: { icon: '\u{1F5A5}\uFE0F', name: 'Jelaskan Layar' },
+  screen_summarize: { icon: '\u{1F4DD}', name: 'Ringkas Layar' },
+  screen_troubleshoot: { icon: '\u{1F6E0}\uFE0F', name: 'Cari Masalah' },
+  screen_next: { icon: '\u27A1\uFE0F', name: 'Langkah Berikutnya' },
+  screen_reply: { icon: '\u{1F4AC}', name: 'Buat Balasan' },
+  screen_ui_review: { icon: '\u{1F3A8}', name: 'Review Tampilan' },
+  screen_ask: { icon: '\u2753', name: 'Tanya Layar' },
 };
 
 // --- Init ---
@@ -76,8 +83,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Auto-paste ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
   });
 
-  // Hotkey input
-  setupHotkeyInput();
+  document.getElementById('screenEnabled')?.addEventListener('change', async (e) => {
+    try {
+      await updateSettings({ screen_enabled: e.target.checked });
+      showToast('Context Capsule ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan', 'error');
+      await loadSettings();
+    }
+  });
+
+  document.getElementById('storeScreenThumb')?.addEventListener('change', async (e) => {
+    await updateSettings({ store_screen_thumb: e.target.checked });
+    showToast('Thumbnail layar ' + (e.target.checked ? 'disimpan 24 jam' : 'tidak disimpan'));
+  });
+
+  document.getElementById('redactSensitive')?.addEventListener('change', async (e) => {
+    await updateSettings({ redact_sensitive: e.target.checked });
+    showToast('Redaksi data sensitif ' + (e.target.checked ? 'aktif' : 'nonaktif'));
+  });
+
+  document.getElementById('screenDenylist')?.addEventListener('blur', async (e) => {
+    const list = e.target.value
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    await updateSettings({ screen_denylist: list });
+    showToast('Daftar pengecualian disimpan');
+  });
+
+  // Hotkey inputs
+  setupHotkeyInput('hotkeyInput', 'hotkey', 'CommandOrControl+Shift+Q');
+  setupHotkeyInput('screenHotkeyInput', 'screen_hotkey', 'CommandOrControl+Shift+S');
 });
 
 async function loadSettingsWithRetry(maxRetries) {
@@ -107,6 +144,10 @@ function switchSection(sectionId) {
   document.querySelectorAll('.settings-section').forEach(section => {
     section.classList.toggle('active', section.id === `section-${sectionId}`);
   });
+
+  // Refresh provider health when the panel opens; cached statuses go stale
+  // (for example after a key is added or the network comes back).
+  if (sectionId === 'providers') checkProviderStatus(true);
 }
 
 // --- Load Settings ---
@@ -122,6 +163,19 @@ async function loadSettings() {
     document.getElementById('hotkeyInput').value = currentSettings.hotkey || 'CommandOrControl+Shift+Q';
     const aboutHotkey = document.getElementById('aboutHotkey');
     if (aboutHotkey) aboutHotkey.textContent = currentSettings.hotkey || 'CommandOrControl+Shift+Q';
+
+    const screenEnabled = document.getElementById('screenEnabled');
+    if (screenEnabled) screenEnabled.checked = currentSettings.screen_enabled !== false;
+    const screenHotkey = document.getElementById('screenHotkeyInput');
+    if (screenHotkey) {
+      screenHotkey.value = currentSettings.screen_hotkey || 'CommandOrControl+Shift+S';
+    }
+    const storeThumb = document.getElementById('storeScreenThumb');
+    if (storeThumb) storeThumb.checked = currentSettings.store_screen_thumb !== false;
+    const redact = document.getElementById('redactSensitive');
+    if (redact) redact.checked = currentSettings.redact_sensitive !== false;
+    const denylist = document.getElementById('screenDenylist');
+    if (denylist) denylist.value = (currentSettings.screen_denylist || []).join('\n');
 
     // Provider-specific configs
     if (currentSettings.ollama) {
@@ -173,6 +227,15 @@ async function loadSettings() {
       }
       if (currentSettings.openrouter.default_model) {
         document.getElementById('openrouter-model').value = currentSettings.openrouter.default_model;
+      }
+    }
+
+    if (currentSettings.opencode) {
+      if (currentSettings.opencode.api_key) {
+        document.getElementById('opencode-key').value = currentSettings.opencode.api_key;
+      }
+      if (currentSettings.opencode.default_model) {
+        document.getElementById('opencode-model').value = currentSettings.opencode.default_model;
       }
     }
 
@@ -263,6 +326,18 @@ async function saveAndUseProvider(providerName) {
       } else {
         updates.openrouter = { api_key: key, default_model: model, enabled: true };
       }
+    } else if (providerName === 'opencode') {
+      const key = document.getElementById('opencode-key').value.trim();
+      const model = document.getElementById('opencode-model').value.trim() || 'claude-haiku-5-5';
+      if (!key) {
+        showToast('Masukkan API key yang valid', 'error');
+        return;
+      }
+      if (isKeyMasked(key, currentSettings.opencode?.api_key)) {
+        updates.opencode = { default_model: model, enabled: true };
+      } else {
+        updates.opencode = { api_key: key, default_model: model, enabled: true };
+      }
     }
 
     updates.active_provider = providerName;
@@ -271,7 +346,7 @@ async function saveAndUseProvider(providerName) {
     updateActiveProviderUI(providerName);
     showToast(`${providerName} tersimpan dan aktif`);
 
-    checkProviderStatus();
+    checkProviderStatus(true);
   } catch (err) {
     showToast('Gagal menyimpan: ' + err.message, 'error');
   }
@@ -286,9 +361,9 @@ function isKeyMasked(inputValue, maskedValue) {
 }
 
 // --- Check Provider Status ---
-async function checkProviderStatus() {
+async function checkProviderStatus(force = false) {
   try {
-    const providers = await getProviders();
+    const providers = await getProviders(force);
 
     providers.forEach(p => {
       const badge = document.getElementById(`status-${p.name}`);
@@ -354,6 +429,7 @@ function openPromptModal(mode, prompt) {
   document.getElementById('pmCtText').checked = cts.has('text');
   document.getElementById('pmCtCode').checked = cts.has('code');
   document.getElementById('pmCtImage').checked = cts.has('image');
+  document.getElementById('pmCtScreen').checked = cts.has('screen');
   document.getElementById('pmTemplateWarn').style.display = 'none';
   document.getElementById('promptModalOverlay').style.display = 'flex';
   document.getElementById('pmName').focus();
@@ -391,6 +467,7 @@ async function submitPromptModal() {
   if (document.getElementById('pmCtText').checked) content_types.push('text');
   if (document.getElementById('pmCtCode').checked) content_types.push('code');
   if (document.getElementById('pmCtImage').checked) content_types.push('image');
+  if (document.getElementById('pmCtScreen').checked) content_types.push('screen');
   if (content_types.length === 0) { showToast('Pilih minimal satu tipe konten', 'error'); return; }
 
   const payload = { id, name, icon, prompt_template: template, description, content_types };
@@ -803,9 +880,11 @@ async function viewHistoryItem(id) {
 }
 
 // --- Hotkey Input ---
-function setupHotkeyInput() {
-  const input = document.getElementById('hotkeyInput');
+function setupHotkeyInput(inputId, settingsKey, fallback) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
   let isRecording = false;
+  const current = () => currentSettings[settingsKey] || fallback;
 
   input.addEventListener('click', () => {
     if (!isRecording) {
@@ -822,7 +901,7 @@ function setupHotkeyInput() {
 
     if (e.key === 'Escape') {
       isRecording = false;
-      input.value = currentSettings.hotkey || 'CommandOrControl+Shift+Q';
+      input.value = current();
       input.style.borderColor = '';
       input.style.boxShadow = '';
       return;
@@ -846,8 +925,7 @@ function setupHotkeyInput() {
       input.style.boxShadow = '';
 
       try {
-        await updateSettings({ hotkey });
-        window.rightClickAI.updateHotkey(hotkey);
+        await updateSettings({ [settingsKey]: hotkey });
         showToast(`Hotkey diperbarui: ${hotkey}`);
       } catch (err) {
         showToast(err.message || 'Hotkey tidak bisa didaftarkan', 'error');
@@ -859,7 +937,7 @@ function setupHotkeyInput() {
   input.addEventListener('blur', () => {
     if (isRecording) {
       isRecording = false;
-      input.value = currentSettings.hotkey || 'CommandOrControl+Shift+Q';
+      input.value = current();
       input.style.borderColor = '';
       input.style.boxShadow = '';
     }

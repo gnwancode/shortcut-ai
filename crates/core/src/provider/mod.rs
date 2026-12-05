@@ -26,15 +26,17 @@ pub enum Kind {
     Gemini,
     Anthropic,
     OpenRouter,
+    OpenCode,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [
+    pub const ALL: [Kind; 6] = [
         Kind::Ollama,
         Kind::OpenAI,
         Kind::Gemini,
         Kind::Anthropic,
         Kind::OpenRouter,
+        Kind::OpenCode,
     ];
 
     pub fn name(self) -> &'static str {
@@ -44,6 +46,7 @@ impl Kind {
             Kind::Gemini => "gemini",
             Kind::Anthropic => "anthropic",
             Kind::OpenRouter => "openrouter",
+            Kind::OpenCode => "opencode",
         }
     }
 
@@ -54,6 +57,7 @@ impl Kind {
             Kind::Gemini => "Gemini",
             Kind::Anthropic => "Anthropic",
             Kind::OpenRouter => "OpenRouter",
+            Kind::OpenCode => "OpenCode Go",
         }
     }
 
@@ -64,6 +68,7 @@ impl Kind {
             "gemini" => Some(Kind::Gemini),
             "anthropic" => Some(Kind::Anthropic),
             "openrouter" => Some(Kind::OpenRouter),
+            "opencode" => Some(Kind::OpenCode),
             _ => None,
         }
     }
@@ -75,6 +80,7 @@ impl Kind {
             Kind::Gemini => "https://generativelanguage.googleapis.com/v1beta",
             Kind::Anthropic => "https://api.anthropic.com/v1",
             Kind::OpenRouter => "https://openrouter.ai/api/v1",
+            Kind::OpenCode => "https://opencode.ai/zen/go/v1",
         }
     }
 
@@ -85,6 +91,7 @@ impl Kind {
             Kind::Gemini => "gemini-2.5-flash",
             Kind::Anthropic => "claude-sonnet-4-20250514",
             Kind::OpenRouter => "meta-llama/llama-3.3-70b-instruct",
+            Kind::OpenCode => "claude-haiku-5-5",
         }
     }
 
@@ -224,7 +231,7 @@ impl ConfiguredProvider {
             Kind::Ollama => ollama::complete(self, messages, &model, cancel).await,
             Kind::Anthropic => anthropic::complete(self, messages, &model, cancel).await,
             Kind::Gemini => gemini::complete(self, messages, &model, cancel).await,
-            Kind::OpenAI | Kind::OpenRouter => {
+            Kind::OpenAI | Kind::OpenRouter | Kind::OpenCode => {
                 openai::complete(self, messages, &model, cancel).await
             }
         }
@@ -242,7 +249,7 @@ impl ConfiguredProvider {
             Kind::Ollama => ollama::stream(self, messages, &model, tx, cancel).await,
             Kind::Anthropic => anthropic::stream(self, messages, &model, tx, cancel).await,
             Kind::Gemini => gemini::stream(self, messages, &model, tx, cancel).await,
-            Kind::OpenAI | Kind::OpenRouter => {
+            Kind::OpenAI | Kind::OpenRouter | Kind::OpenCode => {
                 openai::stream(self, messages, &model, tx, cancel).await
             }
         }
@@ -253,7 +260,7 @@ impl ConfiguredProvider {
             Kind::Ollama => ollama::list_models(self).await,
             Kind::Anthropic => anthropic::list_models(self).await,
             Kind::Gemini => gemini::list_models(self).await,
-            Kind::OpenAI | Kind::OpenRouter => openai::list_models(self).await,
+            Kind::OpenAI | Kind::OpenRouter | Kind::OpenCode => openai::list_models(self).await,
         }
     }
 
@@ -262,7 +269,7 @@ impl ConfiguredProvider {
             Kind::Ollama => ollama::health(self).await,
             Kind::Anthropic => anthropic::health(self).await,
             Kind::Gemini => gemini::health(self).await,
-            Kind::OpenAI | Kind::OpenRouter => openai::health(self).await,
+            Kind::OpenAI | Kind::OpenRouter | Kind::OpenCode => openai::health(self).await,
         }
     }
 

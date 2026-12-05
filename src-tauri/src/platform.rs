@@ -24,8 +24,9 @@ mod imp {
     };
     use windows_sys::Win32::UI::Shell::{DragQueryFileW, ShellExecuteW};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsWindow, SetForegroundWindow,
-        ShowWindow, SW_RESTORE, SW_SHOWNORMAL,
+        GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow,
+        SetForegroundWindow, SetWindowDisplayAffinity, ShowWindow, SW_RESTORE, SW_SHOWNORMAL,
+        WDA_EXCLUDEFROMCAPTURE,
     };
 
     const CF_HDROP: u32 = 15;
@@ -37,6 +38,43 @@ mod imp {
 
     pub fn foreground_window() -> isize {
         unsafe { GetForegroundWindow() as isize }
+    }
+
+    /// Bring a window to the foreground so UI Automation can read browser page
+    /// text and Chrome/Edge activate their accessibility tree.
+    pub fn focus_window(hwnd: isize) -> bool {
+        unsafe {
+            let window = hwnd as HWND;
+            if window.is_null() || IsWindow(window) == 0 {
+                return false;
+            }
+            if IsIconic(window) != 0 {
+                ShowWindow(window, SW_RESTORE);
+            }
+            let target_thread = GetWindowThreadProcessId(window, ptr::null_mut());
+            let current_thread = GetCurrentThreadId();
+            let attached = if target_thread != 0 && target_thread != current_thread {
+                AttachThreadInput(current_thread, target_thread, 1) != 0
+            } else {
+                false
+            };
+            let focused = SetForegroundWindow(window) != 0;
+            if attached {
+                AttachThreadInput(current_thread, target_thread, 0);
+            }
+            focused
+        }
+    }
+
+    /// Hide a window from BitBlt/PrintWindow captures (Windows 10 2004+).
+    /// Used for the context capsule so it never appears in its own screenshot.
+    pub fn exclude_from_capture(hwnd: isize) {
+        if hwnd == 0 {
+            return;
+        }
+        unsafe {
+            SetWindowDisplayAffinity(hwnd as HWND, WDA_EXCLUDEFROMCAPTURE);
+        }
     }
 
     pub fn cursor_position() -> (i32, i32) {
@@ -90,7 +128,9 @@ mod imp {
                 false
             };
 
-            ShowWindow(window, SW_RESTORE);
+            if IsIconic(window) != 0 {
+                ShowWindow(window, SW_RESTORE);
+            }
             SetForegroundWindow(window);
             std::thread::sleep(std::time::Duration::from_millis(80));
 
@@ -189,6 +229,12 @@ mod imp {
     pub fn foreground_window() -> isize {
         0
     }
+
+    pub fn focus_window(_hwnd: isize) -> bool {
+        false
+    }
+
+    pub fn exclude_from_capture(_hwnd: isize) {}
 
     pub fn cursor_position() -> (i32, i32) {
         (200, 200)
