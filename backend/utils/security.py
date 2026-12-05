@@ -42,9 +42,20 @@ def _read_fallback_store() -> dict:
 
 
 def _write_fallback_store(data: dict) -> None:
-    """Write the fallback key store file."""
-    _FALLBACK_STORE.write_text(json.dumps(data), encoding="utf-8")
-    # Set file as hidden on Windows
+    """Write the fallback key store file.
+
+    Uses an atomic temp-file + os.replace so a previously HIDDEN file can
+    still be rewritten (on Windows, truncating an existing hidden file raises
+    PermissionError).
+    """
+    tmp = _FALLBACK_STORE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    try:
+        os.replace(tmp, _FALLBACK_STORE)
+    except OSError:
+        # Last-resort fallback: write in place
+        _FALLBACK_STORE.write_text(json.dumps(data), encoding="utf-8")
+    # Set file as hidden on Windows (cosmetic)
     try:
         import ctypes
         ctypes.windll.kernel32.SetFileAttributesW(

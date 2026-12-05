@@ -13,6 +13,13 @@ from config import config_manager, CustomPrompt
 from utils.security import mask_api_key
 from services.actions import clear_provider_cache
 
+# optional: clear provider health cache after settings change
+try:
+    from routers.ai import clear_providers_cache
+except Exception:
+    def clear_providers_cache():  # type: ignore
+        pass
+
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
@@ -67,8 +74,22 @@ async def update_settings(req: UpdateSettingsRequest) -> dict:
         if not updates:
             return config_manager.settings.model_dump()
         
+        # Prevent masked API keys (e.g. sk-a••••••••) from overwriting actual saved keys
+        for provider in ["openai", "gemini", "anthropic", "openrouter"]:
+            if provider in updates and isinstance(updates[provider], dict):
+                p_key = updates[provider].get("api_key")
+                if p_key is not None:
+                    if "•" in p_key or "****" in p_key or p_key == "[stored-in-credential-manager]":
+                        del updates[provider]["api_key"]
+                    elif not p_key.strip():
+                        updates[provider]["api_key"] = None
+
         new_settings = config_manager.update_settings(updates)
         clear_provider_cache()
+        try:
+            clear_providers_cache()
+        except Exception:
+            pass
         logger.info(f"Settings updated: {list(updates.keys())}")
         
         result = new_settings.model_dump()

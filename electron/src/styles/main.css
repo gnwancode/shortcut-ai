@@ -436,3 +436,59 @@ html, body {
 .token.string  { color: #98c379; }
 .token.comment { color: #5c6370; font-style: italic; }
 .token.number  { color: #d19a66; }
+
+/* === Code Block Header & Copy Button === */
+.code-block-wrap {
+  position: relative;
+  margin: 14px 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  overflow: hidden;
+}
+
+.code-block-wrap pre {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.code-block-lang {
+  color: var(--text-tertiary);
+  text-transform: lowercase;
+  font-weight: 500;
+}
+
+.btn-copy-code {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: var(--font-family);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-copy-code:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+
+.btn-copy-code.copied {
+  color: var(--success);
+  border-color: var(--success);
+}

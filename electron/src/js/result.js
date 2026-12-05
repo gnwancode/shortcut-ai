@@ -7,6 +7,7 @@ let fullText = '';
 let startTime = 0;
 let streamController = null;
 let autoPasteEnabled = false;
+let lastActionData = null;
 
 const ACTION_META = {
   translate: { icon: '🌐', name: 'Terjemahkan' },
@@ -54,6 +55,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('copyBtn').addEventListener('click', copyResult);
   document.getElementById('exportBtn').addEventListener('click', exportResult);
+  document.getElementById('stopBtn')?.addEventListener('click', () => {
+    if (streamController) {
+      streamController.abort();
+      showError('Dibatalkan oleh user — klik Retry untuk coba lagi.');
+    }
+  });
 
   // ESC to close
   document.addEventListener('keydown', (e) => {
@@ -75,6 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // --- Start Streaming ---
 function startStreaming(actionData) {
+  lastActionData = actionData;
   const resultContent = document.getElementById('resultContent');
   const resultFooter = document.getElementById('resultFooter');
   const resultActionIcon = document.getElementById('resultActionIcon');
@@ -91,6 +99,12 @@ function startStreaming(actionData) {
   startTime = Date.now();
   resultContent.innerHTML = '<span class="typing-cursor"></span>';
   resultFooter.style.display = 'none';
+  const stopBtn = document.getElementById('stopBtn');
+  if (stopBtn) stopBtn.style.display = 'inline-flex';
+  const copyBtn = document.getElementById('copyBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  if (copyBtn) copyBtn.style.display = 'none';
+  if (exportBtn) exportBtn.style.display = 'none';
 
   // Stream the response
   streamController = executeActionStream(
@@ -105,10 +119,24 @@ function startStreaming(actionData) {
     // onChunk
     (chunk) => {
       fullText += chunk;
+      // Hard cap mirrors api.js — stop early instead of OOM + O(N²) re-render.
+      if (fullText.length > 200000) {
+        fullText = fullText.slice(0, 200000);
+        renderMarkdown(fullText, false);
+        if (streamController) streamController.abort();
+        showError('Response dipotong: melebihi batas 200k karakter.');
+        return;
+      }
       renderMarkdown(fullText, true);
     },
     // onDone
     () => {
+      const stopBtn = document.getElementById('stopBtn');
+      if (stopBtn) stopBtn.style.display = 'none';
+      const copyBtn = document.getElementById('copyBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      if (copyBtn) copyBtn.style.display = 'inline-flex';
+      if (exportBtn) exportBtn.style.display = 'inline-flex';
       renderMarkdown(fullText, false);
       showFooter();
       // Auto-paste if enabled
@@ -120,6 +148,8 @@ function startStreaming(actionData) {
     },
     // onError
     (error) => {
+      const stopBtn = document.getElementById('stopBtn');
+      if (stopBtn) stopBtn.style.display = 'none';
       showError(error.message);
     }
   );
@@ -129,8 +159,17 @@ function startStreaming(actionData) {
 function renderMarkdown(text, isStreaming) {
   const resultContent = document.getElementById('resultContent');
 
+  let streamText = text;
+  // If streaming and there is an unclosed code block, temporarily close it for live preview
+  if (isStreaming) {
+    const fences = (streamText.match(/```/g) || []).length;
+    if (fences % 2 !== 0) {
+      streamText += '\n```';
+    }
+  }
+
   // Escape HTML first, but preserve markdown structure
-  let html = escapeHtml(text);
+  let html = escapeHtml(streamText);
 
   // Phase 1: Extract and protect fenced code blocks
   const codeBlocks = [];
@@ -168,19 +207,17 @@ function renderMarkdown(text, isStreaming) {
   html = html.replace(/^\* (.+)$/gm, '<li>$1</li>');
 
   // Tables — detect | col | col | patterns
-  // Find table rows (at least one | and one separator row)
   html = html.replace(
     /((?:\|[^\n]+\|\s*\n)+)/g,
     (tableBlock) => {
       const rows = tableBlock.trim().split('\n').filter(r => r.includes('|'));
-      if (rows.length < 2) return tableBlock; // Not a valid table
+      if (rows.length < 2) return tableBlock;
 
       let tableHtml = '<table>';
       let headerDone = false;
 
       for (const row of rows) {
         const cells = row.split('|').map(c => c.trim()).filter(c => c !== '');
-        // Check if this is a separator row (contains only -:| etc)
         if (cells.every(c => /^:?-{3,}:?$/.test(c))) {
           headerDone = true;
           continue;
@@ -188,12 +225,9 @@ function renderMarkdown(text, isStreaming) {
 
         const tag = headerDone ? 'td' : 'th';
         tableHtml += '<tr>' + cells.map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
-        // First data row after header also uses td
         if (!headerDone) headerDone = true;
-        else if (rows.indexOf(row) > 0) { /* keep td */ }
       }
 
-      // If we only had one row after detecting no separator, treat as single row table
       tableHtml += '</table>';
       return tableHtml;
     }
@@ -218,7 +252,6 @@ function renderMarkdown(text, isStreaming) {
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" style="max-width:100%;border-radius:6px;">');
 
   // Phase 3: Wrap adjacent list items in proper UL/OL groups
-  // Group <li> items: find sequences of <li> without task-item, and wrap
   html = html.replace(
     /((?:<li(?! class="task).*<\/li>\s*)+)/g,
     (group) => {
@@ -235,7 +268,7 @@ function renderMarkdown(text, isStreaming) {
     '<ul class="task-list">$1</ul>'
   );
 
-  // Phase 4: Restore code blocks with syntax highlighting
+  // Phase 4: Restore code blocks with syntax highlighting and copy buttons
   codeBlocks.forEach((block, i) => {
     const placeholder = `%%CODEBLOCK_${i}%%`;
     const langClass = block.lang ? ` lang-${block.lang}` : '';
@@ -243,21 +276,24 @@ function renderMarkdown(text, isStreaming) {
     const highlightedCode = highlightCode(block.code, block.lang);
     html = html.replace(
       placeholder,
-      `<pre${langAttr}><code class="${langClass}">${highlightedCode}</code></pre>`
+      `<div class="code-block-wrap">
+        <div class="code-block-header">
+          <span class="code-block-lang">${block.lang || 'code'}</span>
+          <button class="btn-copy-code" data-code-idx="${i}" title="Copy code">📋 Copy</button>
+        </div>
+        <pre${langAttr}><code class="${langClass}">${highlightedCode}</code></pre>
+      </div>`
     );
   });
 
   // Phase 5: Paragraph wrapping
-  // Split by double newlines and wrap non-block segments
   let parts = html.split(/\n\n+/);
   html = parts.map(part => {
     part = part.trim();
     if (!part) return '';
-    // If it already starts with a block tag, don't wrap
     if (/^<(h[1-6]|ul|ol|table|blockquote|hr|pre|div|p)\b/.test(part)) {
       return part;
     }
-    // Single newlines inside paragraphs become <br>
     part = part.replace(/\n/g, '<br>');
     return `<p>${part}</p>`;
   }).join('');
@@ -268,6 +304,24 @@ function renderMarkdown(text, isStreaming) {
   }
 
   resultContent.innerHTML = html;
+
+  // Attach copy listeners for code blocks
+  resultContent.querySelectorAll('.btn-copy-code').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = parseInt(btn.dataset.codeIdx);
+      const code = codeBlocks[idx]?.code;
+      if (code) {
+        window.rightClickAI.copyToClipboard(code);
+        btn.textContent = '✓ Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = '📋 Copy';
+          btn.classList.remove('copied');
+        }, 1800);
+      }
+    });
+  });
 
   // Auto-scroll to bottom
   resultContent.scrollTop = resultContent.scrollHeight;
@@ -313,6 +367,13 @@ function showFooter() {
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   const wordCount = fullText.split(/\s+/).filter(Boolean).length;
   resultStats.innerHTML = `${wordCount} kata · ${elapsed}s`;
+
+  const stopBtn = document.getElementById('stopBtn');
+  if (stopBtn) stopBtn.style.display = 'none';
+  const copyBtn = document.getElementById('copyBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  if (copyBtn) copyBtn.style.display = 'inline-flex';
+  if (exportBtn) exportBtn.style.display = 'inline-flex';
 
   resultFooter.style.display = 'flex';
   resultFooter.classList.add('animate-slide-up');
@@ -360,17 +421,28 @@ async function exportResult() {
 // --- Show Error ---
 function showError(message) {
   const resultContent = document.getElementById('resultContent');
+  const hasRetry = !!lastActionData;
 
   resultContent.innerHTML = `
     <div class="result-error animate-scale-in">
       <div class="result-error-icon">⚠️</div>
       <div class="result-error-msg">Terjadi Kesalahan</div>
       <div class="result-error-detail">${escapeHtml(message)}</div>
-      <button class="btn btn-ghost" onclick="window.rightClickAI.openSettings()" style="margin-top: 8px;">
-        ⚙️ Buka Settings
-      </button>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;">
+        ${hasRetry ? '<button class="btn btn-primary" id="retryBtn">↻ Retry</button>' : ''}
+        <button class="btn btn-ghost" id="errOpenSettings">⚙️ Buka Settings</button>
+        <button class="btn btn-ghost" id="errClose">✕ Tutup</button>
+      </div>
     </div>
   `;
+  document.getElementById('errOpenSettings')?.addEventListener('click', () => window.rightClickAI.openSettings());
+  document.getElementById('errClose')?.addEventListener('click', () => window.rightClickAI.closeWindow());
+  document.getElementById('retryBtn')?.addEventListener('click', () => {
+    if (lastActionData) startStreaming(lastActionData);
+  });
+  // also hide footer actions while in error
+  const footer = document.getElementById('resultFooter');
+  if (footer) footer.style.display = 'none';
 }
 
 function escapeHtml(text) {

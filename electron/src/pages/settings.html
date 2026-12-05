@@ -645,6 +645,58 @@
       user-select: text;
       white-space: pre-wrap;
     }
+
+    /* ---------- Prompt Modal ---------- */
+    .prompt-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 3000;
+      animation: fadeIn 0.15s ease-out;
+    }
+    .prompt-modal {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      width: 520px;
+      max-width: 92vw;
+      max-height: 85vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-xl);
+      animation: scaleIn 0.18s ease-out;
+      padding: 20px 22px 18px;
+    }
+    .prompt-modal-title {
+      font-size: var(--font-size-lg);
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 14px;
+    }
+    .prompt-modal .form-group { margin-bottom: 14px; }
+    .prompt-modal textarea.input { min-height: 88px; resize: vertical; font-family: var(--font-mono); font-size: 12px; }
+    .prompt-modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    .prompt-ct-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .prompt-ct-group label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -760,7 +812,7 @@
                 </select>
               </div>
             </div>
-            <button class="btn btn-primary use-btn" onclick="setActiveProvider('ollama')">Use Ollama</button>
+            <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('ollama')">Save &amp; Use Ollama</button>
           </div>
 
           <!-- OpenAI -->
@@ -884,22 +936,88 @@
 
         <!-- Custom Prompts Section -->
         <div class="settings-section" id="section-prompts">
-          <div class="section-title">Custom Prompts</div>
-          <div class="section-desc">Manage custom AI actions. These appear in the popup menu when you right-click.</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+            <div>
+              <div class="section-title" style="margin-bottom:2px;">Custom Prompts</div>
+              <div class="section-desc" style="margin-bottom:0;">Buat aksi kustom. Harus mengandung <code>{content}</code>. Opsional: <code>{user_prompt}</code>, <code>{target_lang}</code>.</div>
+            </div>
+            <button class="btn btn-primary" id="addPromptBtn" style="white-space:nowrap;">＋ Tambah Prompt</button>
+          </div>
 
           <div class="prompt-list" id="promptList">
             <!-- Populated by JS -->
           </div>
         </div>
 
+    <!-- Prompt Create/Edit Modal -->
+    <div id="promptModalOverlay" class="prompt-modal-overlay" style="display:none;">
+      <div class="prompt-modal" role="dialog" aria-modal="true">
+        <div class="prompt-modal-title" id="promptModalTitle">Tambah Prompt</div>
+        <div class="form-group">
+          <label class="form-label">ID (slug, huruf kecil, angka, -, _)</label>
+          <input class="input" id="pmId" placeholder="mis. my_summarizer">
+          <div class="form-hint">Dipakai sebagai action_id. Tidak boleh duplikat. Kosongkan untuk auto-generate dari Nama.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nama</label>
+          <input class="input" id="pmName" placeholder="Ringkaskan Gaya Santai">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Icon (emoji)</label>
+          <input class="input" id="pmIcon" placeholder="✨" maxlength="4" style="max-width:80px;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Deskripsi singkat</label>
+          <input class="input" id="pmDesc" placeholder="Ringkasan santai untuk chat">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Prompt template</label>
+          <textarea class="input" id="pmTemplate" placeholder="Contoh: Ringkas teks berikut dengan gaya santai:{content}&#10;Opsional pakai {user_prompt} atau {target_lang}"></textarea>
+          <div class="form-hint">Wajib mengandung <code>{content}</code> — akan diganti isi clipboard. <code>{user_prompt}</code> dari input Ask AI, <code>{target_lang}</code> dari selector bahasa bila ada.</div>
+          <div id="pmTemplateWarn" style="display:none;margin-top:6px;font-size:11px;color:var(--error);">Template harus mengandung {content}</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tampilkan untuk tipe konten</label>
+          <div class="prompt-ct-group">
+            <label><input type="checkbox" value="text" id="pmCtText" checked> Teks</label>
+            <label><input type="checkbox" value="code" id="pmCtCode"> Kode</label>
+            <label><input type="checkbox" value="image" id="pmCtImage"> Gambar</label>
+          </div>
+          <div class="form-hint">Minimal satu dicentang. Prompt dengan `image` akan muncul saat clipboard berisi gambar.</div>
+        </div>
+        <div class="prompt-modal-actions">
+          <button class="btn btn-ghost" id="pmCancel">Batal</button>
+          <button class="btn btn-primary" id="pmSave">Simpan</button>
+        </div>
+      </div>
+    </div>
+
         <!-- History Section -->
         <div class="settings-section" id="section-history">
           <div class="section-title">Interaction History</div>
-          <div class="section-desc">Recent AI interactions. Click to view full response.</div>
+          <div class="section-desc">Cari, pilih beberapa, export markdown, atau muat lebih banyak. Klik item untuk lihat detail.</div>
+
+          <div class="history-toolbar" style="display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap;">
+            <input class="input" id="historySearch" placeholder="Cari history..." style="flex:1;min-width:160px;max-width:260px;">
+            <button class="btn btn-ghost" id="historySearchBtn" title="Cari">🔍 Cari</button>
+            <button class="btn btn-ghost" id="historySearchClearBtn" title="Reset">✕</button>
+            <span style="flex:1"></span>
+            <button class="btn btn-ghost" id="historyExportBtn" title="Export terpilih">📥 Export terpilih</button>
+          </div>
+          <div style="display:flex;gap:10px;margin-bottom:8px;align-items:center;flex-wrap:wrap;">
+            <label style="font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input type="checkbox" id="historySelectAll"> Pilih semua (halaman ini)
+            </label>
+            <span id="historyCount" style="font-size:11px;color:var(--text-tertiary)"></span>
+            <span style="flex:1"></span>
+            <button class="btn btn-ghost" id="historyDeleteSelectedBtn" title="Hapus terpilih" style="color:var(--error);">🗑️ Hapus terpilih</button>
+            <button class="btn btn-ghost" id="historyClearAllBtn" title="Hapus semua riwayat" style="color:var(--error);">🗑️ Hapus semua</button>
+          </div>
 
           <div class="history-list" id="historyList">
             <!-- Populated by JS -->
           </div>
+          <button class="btn btn-ghost" id="historyLoadMore" style="display:none;margin:12px auto 0;">Muat lebih banyak</button>
         </div>
 
         <!-- About Section -->
@@ -907,7 +1025,7 @@
           <div class="about-card">
             <div class="about-logo">⚡</div>
             <div class="about-name">shortcutAI</div>
-            <div class="about-version">Version 0.1.0 · MVP</div>
+            <div class="about-version">Version 0.2.0</div>
             <div class="about-desc">
               An AI assistant integrated directly with your workflow.
               Highlight text, press a hotkey, and get instant answers from your favorite AI.

@@ -175,3 +175,26 @@ class TestContentDetection:
         from services.context_detector import detect_content_type
         result = detect_content_type("")
         assert result == "text"
+
+    def test_detect_sql(self):
+        from services.context_detector import detect_content_type
+        result = detect_content_type("SELECT id, name, email FROM users WHERE status = 'active';")
+        assert result == "code"
+
+    def test_detect_json(self):
+        from services.context_detector import detect_content_type
+        result = detect_content_type('{\n  "name": "shortcutAI",\n  "version": "0.2.0"\n}')
+        assert result == "code"
+
+
+class TestHistoryService:
+    def test_get_interactions_by_empty_ids(self):
+        from services.history import get_interactions_by_ids
+        assert get_interactions_by_ids([]) == []
+
+    def test_clear_all_history(self):
+        from services.history import save_interaction, clear_all_history, get_history
+        save_interaction("test_clear", "sample", "response", "ollama", "llama3.2")
+        deleted = clear_all_history()
+        assert deleted >= 1
+        assert len(get_history()) == 0

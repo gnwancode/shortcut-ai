@@ -20,7 +20,9 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const os = require('os');
+const http = require('http');
+const { spawn, exec } = require('child_process');
 
 // --- State ---
 let tray = null;
@@ -30,12 +32,108 @@ let settingsWindow = null;
 let backendProcess = null;
 let isQuitting = false;
 let isSpawningBackend = false;
-let authToken = null;
 let previousFocusedWindow = null;
+let previousForegroundPid = null;
 let popupCloseTimeout = null;
 
 const BACKEND_URL = 'http://127.0.0.1:8765';
 const DEFAULT_HOTKEY = 'CommandOrControl+Shift+Q';
+
+// --- Auth token (persisted by the backend to ~/.rightclick-ai/auth_token) ---
+const AUTH_TOKEN_FILE = path.join(
+  process.env.RIGHTCLICK_AI_DATA || path.join(os.homedir(), '.rightclick-ai'),
+  'auth_token'
+);
+
+function readAuthToken() {
+  try {
+    if (fs.existsSync(AUTH_TOKEN_FILE)) {
+      const token = fs.readFileSync(AUTH_TOKEN_FILE, 'utf-8').trim();
+      if (token) return token;
+    }
+  } catch (e) {
+    console.warn('[Auth] Failed to read token file:', e.message);
+  }
+  return null;
+}
+
+// Authenticated GET → JSON helper (health endpoint is unauthenticated, API is not).
+function httpGetJson(urlPath) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(BACKEND_URL + urlPath);
+    const headers = {};
+    const token = readAuthToken();
+    if (token) headers['X-Auth-Token'] = token;
+    const req = http.get(
+      { hostname: u.hostname, port: u.port, path: u.pathname + u.search, headers },
+      (res) => {
+        let body = '';
+        res.on('data', (c) => (body += c));
+        res.on('end', () => {
+          try { resolve(JSON.parse(body)); }
+          catch (e) { reject(e); }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.setTimeout(1000, () => { req.destroy(); reject(new Error('Timeout')); });
+  });
+}
+
+// --- PowerShell helpers for OS-level paste into non-Electron windows ---
+function runPowershell(scriptBody) {
+  return new Promise((resolve) => {
+    try {
+      const b64 = Buffer.from(scriptBody, 'utf16le').toString('base64');
+      exec(
+        `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${b64}`,
+        { encoding: 'utf8', windowsHide: true, timeout: 8000 },
+        (err, stdout) => {
+          if (err) {
+            console.error('[PS]', err.message);
+            return resolve(null);
+          }
+          resolve((stdout || '').trim());
+        }
+      );
+    } catch (e) {
+      console.error('[PS] failed to run:', e.message);
+      resolve(null);
+    }
+  });
+}
+
+function captureForegroundPid() {
+  if (process.platform !== 'win32') return Promise.resolve(null);
+  const script = [
+    `Add-Type @'`,
+    `using System;`,
+    `using System.Runtime.InteropServices;`,
+    `public class FgWin {`,
+    `  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();`,
+    `  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);`,
+    `}`,
+    `'@`,
+    `$h = [FgWin]::GetForegroundWindow()`,
+    `$pidOut = 0`,
+    `[void][FgWin]::GetWindowThreadProcessId($h, [ref]$pidOut)`,
+    `$pidOut`,
+  ].join('\n');
+  return runPowershell(script).then((s) => (s && /^\d+$/.test(s) ? parseInt(s, 10) : null));
+}
+
+function osPasteToPid(pid) {
+  if (!pid || process.platform !== 'win32') return Promise.resolve(false);
+  const script = [
+    `$pidValue = ${pid}`,
+    `$shell = New-Object -ComObject WScript.Shell`,
+    `$ok = $shell.AppActivate($pidValue)`,
+    `Start-Sleep -Milliseconds 250`,
+    `if ($ok) { $shell.SendKeys('^v') }`,
+    `Write-Output $ok`,
+  ].join('\n');
+  return runPowershell(script).then((s) => s === 'True');
+}
 
 // --- Single Instance Lock ---
 const gotLock = app.requestSingleInstanceLock();
@@ -86,17 +184,7 @@ app.on('window-all-closed', (e) => {
 // --- Hotkey from Settings ---
 async function loadHotkeyFromSettings() {
   try {
-    const http = require('http');
-    const data = await new Promise((resolve, reject) => {
-      http.get(`${BACKEND_URL}/api/settings`, (res) => {
-        let body = '';
-        res.on('data', chunk => body += chunk);
-        res.on('end', () => {
-          try { resolve(JSON.parse(body)); }
-          catch (e) { reject(e); }
-        });
-      }).on('error', reject);
-    });
+    const data = await httpGetJson('/api/settings');
     const hotkey = data.hotkey || DEFAULT_HOTKEY;
     console.log(`[Hotkey] Loaded from settings: ${hotkey}`);
     registerHotkey(hotkey);
@@ -158,12 +246,6 @@ function spawnBackend() {
   backendProcess.stdout.on('data', (data) => {
     const text = data.toString().trim();
     console.log(`[Backend] ${text}`);
-    // Capture the auth token for secure API communication
-    const tokenMatch = text.match(/^AUTH_TOKEN:\s*(.+)$/);
-    if (tokenMatch) {
-      authToken = tokenMatch[1];
-      console.log('[Backend] Auth token captured');
-    }
   });
 
   backendProcess.stderr.on('data', (data) => {
@@ -305,16 +387,91 @@ async function onHotkeyPressed() {
     return; // Toggle behavior
   }
 
-  // Read clipboard
-  const text = clipboard.readText() || '';
-  const image = clipboard.readImage();
-  const hasImage = !image.isEmpty();
+  // Read clipboard — text + image (bitmap) + copied image file (Explorer)
+  let text = clipboard.readText() || '';
+  let image = clipboard.readImage();
+  let hasImage = !image.isEmpty();
 
   let imageBase64 = null;
   let imageMimeType = null;
+
+  // Helper: mime from extension
+  const mimeFromExt = (p) => {
+    const ext = String(path.extname(p || '')).toLowerCase();
+    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+    if (ext === '.webp') return 'image/webp';
+    if (ext === '.gif') return 'image/gif';
+    if (ext === '.bmp') return 'image/bmp';
+    return 'image/png';
+  };
+
+  const toResizedBase64 = (ni) => {
+    let cur = ni;
+    try {
+      const sz = cur.getSize();
+      if (sz.width > 1280 || sz.height > 1280) {
+        const r = 1280 / Math.max(sz.width, sz.height);
+        cur = cur.resize({ width: Math.round(sz.width * r), height: Math.round(sz.height * r), quality: 'good' });
+      }
+    } catch (_) {}
+    // Compress: if PNG > ~1.2MB, try JPEG
+    try {
+      const pngBuf = cur.toPNG();
+      if (pngBuf.length > 1_200_000) {
+        const jpgBuf = cur.toJPEG(82);
+        if (jpgBuf.length < pngBuf.length) return { b64: jpgBuf.toString('base64'), mime: 'image/jpeg' };
+      }
+      return { b64: pngBuf.toString('base64'), mime: 'image/png' };
+    } catch (_) {
+      return { b64: cur.toPNG().toString('base64'), mime: 'image/png' };
+    }
+  };
+
   if (hasImage) {
-    imageBase64 = image.toPNG().toString('base64');
-    imageMimeType = 'image/png';
+    const r = toResizedBase64(image);
+    imageBase64 = r.b64;
+    imageMimeType = r.mime;
+  } else {
+    // Try to detect a copied image *file* (Explorer: Ctrl+C on a .png/.jpg)
+    let filePath = null;
+    // 1) FileNameW buffer (CF_HDROP)
+    try {
+      const buf = clipboard.readBuffer('FileNameW');
+      if (buf && buf.length) {
+        const s = buf.toString('utf16le').replace(/\0/g, '').trim();
+        // FileNameW may contain multiple null-separated paths; take first
+        const first = s.split('\n')[0].trim().replace(/^\0+|\0+$/g, '');
+        if (first && fs.existsSync(first)) filePath = first;
+      }
+    } catch (_) {}
+    // 2) Fallback: clipboard text is a path (e.g. "C:\...\img.png")
+    if (!filePath && text) {
+      const maybe = text.trim().split('\n')[0].trim().replace(/^"|"$/g, '');
+      if (/^([A-Za-z]:\\|\/)/.test(maybe) && /\.(png|jpe?g|webp|gif|bmp)$/i.test(maybe) && fs.existsSync(maybe)) {
+        filePath = maybe;
+        text = ''; // don't send path as text
+      }
+    }
+    if (filePath) {
+      try {
+        const extOk = /\.(png|jpe?g|webp|gif|bmp)$/i.test(filePath);
+        const stat = fs.statSync(filePath);
+        if (extOk && stat.size <= 8 * 1024 * 1024) {
+          const buf = fs.readFileSync(filePath);
+          const ni = nativeImage.createFromBuffer(buf);
+          if (!ni.isEmpty()) {
+            const r = toResizedBase64(ni);
+            imageBase64 = r.b64;
+            imageMimeType = mimeFromExt(filePath);
+            // If original was jpeg/webp, prefer that mime (already resized, JPEG bytes)
+            if (r.mime === 'image/jpeg' && /jpe?g|webp/i.test(filePath)) imageMimeType = r.mime;
+            hasImage = true;
+          }
+        }
+      } catch (e) {
+        console.warn('[Clipboard] failed to load image file', filePath, e.message);
+      }
+    }
   }
 
   if (!text.trim() && !hasImage) {
@@ -324,6 +481,8 @@ async function onHotkeyPressed() {
 
   // Track previously focused window for auto-paste
   previousFocusedWindow = BrowserWindow.getFocusedWindow();
+  // For non-Electron apps, remember the foreground PID so we can OS-paste later.
+  previousForegroundPid = await captureForegroundPid();
 
   // Get cursor position
   const cursorPoint = screen.getCursorScreenPoint();
@@ -537,15 +696,20 @@ function setupIPC() {
     clipboard.writeText(text);
   });
 
-  // Paste to previously focused window
-  ipcMain.on('paste-to-active-window', () => {
+  // Paste to previously focused window (or OS-level paste for non-Electron apps)
+  ipcMain.on('paste-to-active-window', async () => {
     if (previousFocusedWindow && !previousFocusedWindow.isDestroyed()) {
       previousFocusedWindow.focus();
       previousFocusedWindow.webContents.paste();
       console.log('[AutoPaste] Pasted to previous window');
-    } else {
-      console.log('[AutoPaste] No previous window to paste to');
+      return;
     }
+    if (previousForegroundPid) {
+      const ok = await osPasteToPid(previousForegroundPid);
+      console.log(`[AutoPaste] OS paste to pid=${previousForegroundPid} -> ${ok}`);
+      return;
+    }
+    console.log('[AutoPaste] No previous target to paste to');
   });
 
   // Close window
@@ -570,9 +734,9 @@ function setupIPC() {
     return BACKEND_URL;
   });
 
-  // Get auth token (captured from backend stdout)
+  // Get auth token (persisted by backend — no longer depends on stdout parsing)
   ipcMain.handle('get-auth-token', () => {
-    return authToken;
+    return readAuthToken();
   });
 
   // Pin/unpin window
@@ -613,17 +777,7 @@ function setupIPC() {
   // Get auto-paste setting
   ipcMain.handle('get-auto-paste', async () => {
     try {
-      const http = require('http');
-      const data = await new Promise((resolve, reject) => {
-        http.get(`${BACKEND_URL}/api/settings`, (res) => {
-          let body = '';
-          res.on('data', chunk => body += chunk);
-          res.on('end', () => {
-            try { resolve(JSON.parse(body)); }
-            catch (e) { reject(e); }
-          });
-        }).on('error', reject);
-      });
+      const data = await httpGetJson('/api/settings');
       return data.auto_paste || false;
     } catch {
       return false;

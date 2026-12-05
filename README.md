@@ -39,10 +39,12 @@
 | Provider | Tipe | Vision | Retry Logic |
 |---|---|---|---|
 | Ollama | Local (Gratis) | ✅ | ✅ |
-| OpenAI | Cloud (BYOK) | ✅ | — |
+| OpenAI | Cloud (BYOK) | ✅ | ✅ |
 | Google Gemini | Cloud (BYOK) | ✅ | ✅ |
-| Anthropic | Cloud (BYOK) | ✅ | — |
-| OpenRouter | Cloud (BYOK) | ✅ | — Quick Start
+| Anthropic | Cloud (BYOK) | ✅ | ✅ |
+| OpenRouter | Cloud (BYOK) | ✅ | ✅ |
+
+## 🚀 Quick Start
 
 ### Prasyarat
 
@@ -92,21 +94,34 @@ API key disimpan aman menggunakan **Windows Credential Manager** (atau fallback 
 
 ```
 rightclickAI/
-├── backend/               # Python FastAPI server/         # AI provider implementations
+├── backend/               # Python FastAPI server
+│   ├── providers/         # AI provider implementations (ollama, openai, gemini, anthropic, openrouter)
 │   ├── routers/           # API endpoints (ai, settings)
 │   ├── services/          # Business logic (actions, history, rate_limiter, context)
+│   ├── utils/             # Security, encryption, retry
 │   ├── tests/             # Unit & integration tests
-│   ├── utils/             # Security, encryption
 │   ├── config.py          # Configuration management
-│   └── main.py            # FastAPI entry point
+│   └── main.py            # FastAPI entry point (http://127.0.0.1:8765)
 ├── electron/              # Electron desktop app
 │   ├── src/
 │   │   ├── js/            # Frontend logic (api, popup, result, settings)
-│   │   ├── pages/         # HTML pages (popup, result, └── styles/        # CSS design system
-│   ├── main.js            # Electron main process
+│   │   ├── pages/         # HTML pages (popup, result, settings)
+│   │   └── styles/        # CSS design system (main.css)
+│   ├── main.js            # Electron main process (tray, hotkey, clipboard)
 │   └── preload.js         # Context bridge
 └── start.bat              # One-click launcher
 ```
+
+### 🔧 Environment Variables
+
+| Variable | Deskripsi | Default |
+|---|---|---|
+| `RIGHTCLICK_AI_DATA` | Folder data (config, history, auth_token) | `~/.rightclick-ai` |
+| `RIGHTCLICK_AI_DEV` | `1` untuk enable uvicorn reload (dev) | `0` |
+
+API docs interaktif (butuh token): `http://127.0.0.1:8765/docs` — kirim header `X-Auth-Token` dari file `auth_token`.
+Hotkey default: `Ctrl+Shift+Q` (`CommandOrControl+Shift+Q` di config).
+Prasyarat: **Python 3.10+** dan **Node.js 18+**; Tech Stack tidak mengikat versi minor.
 
 ## 📄 Lisensi
 

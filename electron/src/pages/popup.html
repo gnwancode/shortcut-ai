@@ -323,6 +323,51 @@
     .lang-name {
       font-weight: 500;
     }
+
+    /* ---------- Image Preview ---------- */
+    .image-preview-wrap {
+      display: none;
+      padding: 8px 14px 0;
+    }
+    .image-preview-wrap.has-image { display: block; }
+    .image-preview-wrap img {
+      max-width: 100%;
+      max-height: 110px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      display: block;
+      object-fit: cover;
+      background: var(--bg-tertiary);
+    }
+    .image-meta {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      margin-top: 4px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .image-meta .remove-image {
+      color: var(--error);
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .pick-image-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .btn-pick-image {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 11px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-default);
+      background: transparent;
+      color: var(--text-tertiary);
+      cursor: pointer;
+    }
+    .btn-pick-image:hover { border-color: var(--accent-border); color: var(--accent-secondary); }
   </style>
 </head>
 <body>
@@ -340,6 +385,12 @@
     <div class="popup-content-type" id="contentTypeBadge" style="display: none;">
       <span id="contentTypeIcon">📝</span>
       <span id="contentTypeLabel">Text</span>
+    </div>
+
+    <!-- Image Preview (+ file picker fallback) -->
+    <div class="image-preview-wrap" id="imagePreviewWrap">
+      <img id="imagePreview" alt="preview">
+      <div class="image-meta" id="imageMeta"></div>
     </div>
 
     <!-- Action List -->
@@ -366,6 +417,11 @@
         <button class="ask-ai-send" id="askAiSend" data-tooltip="Send">
           →
         </button>
+      </div>
+      <div class="pick-image-row">
+        <input type="file" id="pickImageInput" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;">
+        <button class="btn-pick-image" id="pickImageBtn">📎 Pilih gambar / drop di sini</button>
+        <button class="btn-pick-image" id="clearImageBtn" style="display:none;flex:0 0 auto;">✕ Hapus</button>
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:0 2px;">
         <label class="toggle" style="transform:scale(0.75);transform-origin:left center;">

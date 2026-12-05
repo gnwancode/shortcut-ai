@@ -111,8 +111,11 @@ class ConfigManager:
                             decrypted = decrypt_api_key(provider)
                             if decrypted:
                                 data[provider]["api_key"] = decrypted
+                            elif data[provider]["api_key"] == "[stored-in-credential-manager]":
+                                data[provider]["api_key"] = None
                         except Exception:
-                            pass  # Keep as-is if decryption fails
+                            if data[provider]["api_key"] == "[stored-in-credential-manager]":
+                                data[provider]["api_key"] = None
                 return AppSettings(**data)
             except Exception as e:
                 logger.warning(f"Failed to load settings: {e}")

@@ -1,11 +1,14 @@
 {
   "name": "rightclick-ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI-powered right-click context menu assistant for Windows",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "lint": "eslint . --ext .js || echo \"eslint not configured\"",
+    "test": "echo \"frontend: no tests — run backend\\venv\\Scripts\\python -m pytest ../backend/tests\"",
+    "build": "electron-builder || echo \"electron-builder not installed\""
   },
   "keywords": ["ai", "context-menu", "productivity", "windows"],
   "author": "shortcutAI",

@@ -8,8 +8,15 @@ __pycache__/
 .env
 .env.local
 
-# App data
+# App data (local, contains secrets — never commit)
 .rightclick-ai/
+**/.rightclick-ai/
+**/auth_token
+**/keys.json
+**/history.db
+**/.encryption_key
+**/*.db
+**/*.sqlite
 
 # IDE
 .vscode/
@@ -23,6 +30,10 @@ Thumbs.db
 dist/
 build/
 out/
+electron/dist/
+electron/out/
+backend/.venv/
+.venv/
 
 # Logs
 *.log
