@@ -17,7 +17,7 @@ pub mod secret;
 pub mod sse;
 pub(crate) mod util;
 
-pub use app::App;
+pub use app::{App, RunExtras};
 pub use config::{CustomPrompt, ProviderConfig, Settings};
 pub use error::{Error, Result};
 pub use provider::{Completion, ImageAttachment, Message, Usage};

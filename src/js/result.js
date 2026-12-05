@@ -23,17 +23,21 @@ const ACTION_META = {
 
 // --- Init ---
 document.addEventListener('DOMContentLoaded', async () => {
-  // Register IPC listener BEFORE any async ops (prevents race condition)
+  // Register IPC listeners BEFORE any async ops (prevents race condition)
   window.rightClickAI.onActionData((data) => {
     startStreaming(data);
   });
+  window.rightClickAI.onScreenAction((data) => {
+    startStreaming(data);
+  });
 
-  // The result window is pre-created; if the action event fired before this
+  // The result window is created on demand; if the event fired before this
   // listener existed, pick the pending payload up here.
   setTimeout(async () => {
     if (streamController) return;
     try {
-      const pending = await window.rightClickAI.getActionPayload?.();
+      const pendingScreen = await window.rightClickAI.getScreenActionPayload?.();
+      const pending = pendingScreen || (await window.rightClickAI.getActionPayload?.());
       if (pending && pending.action_id) startStreaming(pending);
     } catch (_) {
       /* nothing pending */
@@ -110,11 +114,15 @@ function startStreaming(actionData) {
   const resultActionIcon = document.getElementById('resultActionIcon');
   const resultActionName = document.getElementById('resultActionName');
 
-  // Set header
-  const meta = ACTION_META[actionData.action_id] || { icon: '⚡', name: actionData.action_id };
+  // Set header. Screen actions carry their own label (app · window title).
+  const meta = actionData.screen
+    ? { icon: actionData.action_icon || '🖥️', name: actionData.action_name || 'Layar' }
+    : ACTION_META[actionData.action_id] || { icon: '⚡', name: actionData.action_id };
   resultActionIcon.textContent = meta.icon;
   resultActionName.textContent = meta.name;
-  document.getElementById('resultProvider').textContent = actionData.provider ? ` · ${actionData.provider}` : '';
+  document.getElementById('resultProvider').textContent = actionData.screen
+    ? (actionData.app_label ? ` · ${actionData.app_label}` : '')
+    : (actionData.provider ? ` · ${actionData.provider}` : '');
 
   // Reset
   fullText = '';
@@ -128,54 +136,62 @@ function startStreaming(actionData) {
   if (copyBtn) copyBtn.style.display = 'none';
   if (exportBtn) exportBtn.style.display = 'none';
 
-  // Stream the response
-  streamController = executeActionStream(
-    {
-      action_id: actionData.action_id,
-      content: actionData.content,
-      image_base64: actionData.image_base64,
-      image_mime_type: actionData.image_mime_type,
-      target_lang: actionData.target_lang,
-      user_prompt: actionData.user_prompt,
-    },
-    // onChunk
-    (chunk) => {
-      fullText += chunk;
-      // Hard cap mirrors api.js — stop early instead of OOM + O(N²) re-render.
-      if (fullText.length > 200000) {
-        fullText = fullText.slice(0, 200000);
-        renderMarkdown(fullText, false);
-        if (streamController) streamController.abort();
-        showError('Response dipotong: melebihi batas 200k karakter.');
-        return;
-      }
-      scheduleRender();
-    },
-    // onDone
-    () => {
-      const stopBtn = document.getElementById('stopBtn');
-      if (stopBtn) stopBtn.style.display = 'none';
-      const copyBtn = document.getElementById('copyBtn');
-      const exportBtn = document.getElementById('exportBtn');
-      if (copyBtn) copyBtn.style.display = 'inline-flex';
-      if (exportBtn) exportBtn.style.display = 'inline-flex';
+  const onChunk = (chunk) => {
+    fullText += chunk;
+    // Hard cap mirrors api.js — stop early instead of OOM + O(N²) re-render.
+    if (fullText.length > 200000) {
+      fullText = fullText.slice(0, 200000);
       renderMarkdown(fullText, false);
-      showFooter();
-      // Auto-paste if enabled. The text is copied first, then Ctrl+V is sent to
-      // the window that was focused before the popup opened.
-      if (autoPasteEnabled && fullText.trim()) {
-        setTimeout(() => {
-          window.rightClickAI.pasteToActiveWindow(fullText);
-        }, 300);
-      }
-    },
-    // onError
-    (error) => {
-      const stopBtn = document.getElementById('stopBtn');
-      if (stopBtn) stopBtn.style.display = 'none';
-      showError(error.message);
+      if (streamController) streamController.abort();
+      showError('Response dipotong: melebihi batas 200k karakter.');
+      return;
     }
-  );
+    scheduleRender();
+  };
+
+  const onDone = () => {
+    const stopBtn = document.getElementById('stopBtn');
+    if (stopBtn) stopBtn.style.display = 'none';
+    const copyBtn = document.getElementById('copyBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    if (copyBtn) copyBtn.style.display = 'inline-flex';
+    if (exportBtn) exportBtn.style.display = 'inline-flex';
+    renderMarkdown(fullText, false);
+    showFooter();
+    // Auto-paste if enabled. The text is copied first, then Ctrl+V is sent to
+    // the window that was focused before the popup opened.
+    if (autoPasteEnabled && fullText.trim()) {
+      setTimeout(() => {
+        window.rightClickAI.pasteToActiveWindow(fullText);
+      }, 300);
+    }
+  };
+
+  const onError = (error) => {
+    const stopBtn = document.getElementById('stopBtn');
+    if (stopBtn) stopBtn.style.display = 'none';
+    showError(error.message);
+  };
+
+  if (actionData.screen) {
+    // The screen context and screenshot stay in Rust; the result page only
+    // streams the answer.
+    streamController = executeScreenActionStream(actionData, onChunk, onDone, onError);
+  } else {
+    streamController = executeActionStream(
+      {
+        action_id: actionData.action_id,
+        content: actionData.content,
+        image_base64: actionData.image_base64,
+        image_mime_type: actionData.image_mime_type,
+        target_lang: actionData.target_lang,
+        user_prompt: actionData.user_prompt,
+      },
+      onChunk,
+      onDone,
+      onError
+    );
+  }
 }
 
 // --- Rich Markdown Renderer ---

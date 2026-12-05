@@ -7,18 +7,24 @@ use serde_json::Value;
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
-use crate::actions::{ActionInfo, DetectResult, RunOutcome, RunRequest};
+use crate::actions::{ActionInfo, DetectResult, RunOutcome, RunRequest, SCREEN_SYSTEM_PROMPT};
 use crate::config::{ConfigStore, CustomPrompt};
 use crate::detect;
 use crate::error::{Error, Result};
 use crate::history::{History, HistoryDetail, HistoryItem};
 use crate::paths::AppPaths;
 use crate::prompts;
-use crate::provider::{ConfiguredProvider, Kind, ProviderStatus};
+use crate::provider::{ConfiguredProvider, Kind, Message, ProviderStatus};
 use crate::secret;
 
 const STATUS_TTL: Duration = Duration::from_secs(60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(9);
+
+#[derive(Debug, Clone, Default)]
+pub struct RunExtras {
+    /// Small JPEG thumbnail, stored encrypted for screen actions.
+    pub thumb_jpeg: Option<Vec<u8>>,
+}
 
 pub struct App {
     pub paths: AppPaths,
@@ -41,6 +47,11 @@ impl App {
                 History::in_memory()?
             }
         };
+        if let Ok(cleaned) = history.cleanup_thumbs() {
+            if cleaned > 0 {
+                tracing::info!(cleaned, "expired screen thumbnails removed");
+            }
+        }
 
         Ok(Self {
             paths,
@@ -88,6 +99,7 @@ impl App {
             })
             .map(|prompt| ActionInfo {
                 has_target_lang: prompts::has_target_lang(&prompt),
+                needs_vision: prompt.needs_vision,
                 id: prompt.id,
                 name: prompt.name,
                 icon: prompt.icon,
@@ -120,28 +132,52 @@ impl App {
         prompts::resolve(
             &self.config.prompts(),
             &request.action_id,
-            &request.content,
+            &request.prompt_content(),
             request.target_lang.as_deref(),
             request.user_prompt.as_deref(),
             &settings.language,
         )
     }
 
+    /// System prompt + user message. Screen content is explicitly marked as
+    /// untrusted so a web page or email cannot issue instructions to the model.
+    fn messages_for(&self, request: &RunRequest, prompt: &str) -> Vec<Message> {
+        let mut messages = Vec::new();
+        if request.is_screen() {
+            messages.push(Message {
+                role: "system".to_string(),
+                content: SCREEN_SYSTEM_PROMPT.to_string(),
+                image: None,
+            });
+        }
+        messages.push(request.message(prompt));
+        messages
+    }
+
+    pub fn screen_actions(&self) -> Vec<CustomPrompt> {
+        self.config
+            .prompts()
+            .into_iter()
+            .filter(|prompt| prompt.content_types.iter().any(|kind| kind == "screen"))
+            .collect()
+    }
+
     pub async fn complete_action(
         &self,
         request: &RunRequest,
         cancel: &CancellationToken,
+        extras: &RunExtras,
     ) -> Result<RunOutcome> {
         request.validate()?;
         let provider = self.provider(request.provider.as_deref())?;
         self.guard_vision(&provider, request)?;
         let prompt = self.prompt_for(request)?;
-        let message = request.message(&prompt);
+        let messages = self.messages_for(request, &prompt);
 
         let completion = provider
-            .complete(&[message], request.model.as_deref(), cancel)
+            .complete(&messages, request.model.as_deref(), cancel)
             .await?;
-        self.record(request, &completion);
+        self.record(request, &completion, extras);
         Ok(RunOutcome::from_completion(request, completion))
     }
 
@@ -150,17 +186,18 @@ impl App {
         request: &RunRequest,
         tx: Sender<String>,
         cancel: &CancellationToken,
+        extras: &RunExtras,
     ) -> Result<RunOutcome> {
         request.validate()?;
         let provider = self.provider(request.provider.as_deref())?;
         self.guard_vision(&provider, request)?;
         let prompt = self.prompt_for(request)?;
-        let message = request.message(&prompt);
+        let messages = self.messages_for(request, &prompt);
 
         let completion = provider
-            .stream(&[message], request.model.as_deref(), tx, cancel)
+            .stream(&messages, request.model.as_deref(), tx, cancel)
             .await?;
-        self.record(request, &completion);
+        self.record(request, &completion, extras);
         Ok(RunOutcome::from_completion(request, completion))
     }
 
@@ -174,15 +211,31 @@ impl App {
         Ok(())
     }
 
-    fn record(&self, request: &RunRequest, completion: &crate::provider::Completion) {
+    fn record(
+        &self,
+        request: &RunRequest,
+        completion: &crate::provider::Completion,
+        extras: &RunExtras,
+    ) {
         let settings = self.config.settings();
         let provider = request.provider.clone().unwrap_or(settings.active_provider);
-        if let Err(err) = self.history.save(
+
+        let screen = request.screen.as_ref();
+        let meta = screen.map(|screen| crate::history::HistoryMeta {
+            source: "screen",
+            app: &screen.app,
+            title: &screen.title,
+            url: screen.url.as_deref(),
+            thumb: extras.thumb_jpeg.as_deref(),
+        });
+
+        if let Err(err) = self.history.save_with_meta(
             &request.action_id,
             &request.stored_content(),
             &completion.text,
             &provider,
             &completion.model,
+            meta.as_ref(),
         ) {
             tracing::warn!(?err, "failed to save history");
         }
@@ -298,6 +351,13 @@ impl App {
                 "\n## {} — {}/{}\n*{}*\n\n",
                 item.action_id, item.provider, item.model, item.created_at
             ));
+            if item.source == "screen" {
+                out.push_str(&format!("**Layar:** {} — {}\n", item.app, item.title));
+                if !item.url.is_empty() {
+                    out.push_str(&format!("**URL:** {}\n", item.url));
+                }
+                out.push('\n');
+            }
             if !item.content.is_empty() {
                 out.push_str(&format!("**Input:** {}\n\n", item.content));
             }

@@ -54,3 +54,12 @@ fn credential_manager_roundtrip_is_utf16_safe() {
         None
     );
 }
+#[cfg(windows)]
+#[test]
+fn dpapi_roundtrip() {
+    let data = b"thumbnail-\x00-\x01-\xff";
+    let protected = rightclick_core::secret::protect(data).expect("protect");
+    assert_ne!(protected, data);
+    let plain = rightclick_core::secret::unprotect(&protected).expect("unprotect");
+    assert_eq!(plain, data);
+}

@@ -21,12 +21,12 @@ fn post(provider: &ConfiguredProvider, path: &str, body: &Value) -> RequestBuild
         .post(format!("{}{}", provider.base_url, path))
         .bearer_auth(provider.key())
         .json(body);
-    if provider.kind == Kind::OpenRouter {
-        request
+    match provider.kind {
+        Kind::OpenRouter => request
             .header("HTTP-Referer", "https://rightclick-ai.app")
-            .header("X-Title", "shortcutAI")
-    } else {
-        request
+            .header("X-Title", "shortcutAI"),
+        Kind::OpenCode => request.header("x-opencode-session", "shortcutai-desktop"),
+        _ => request,
     }
 }
 
@@ -225,11 +225,17 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
 }
 
 pub async fn health(provider: &ConfiguredProvider) -> bool {
-    provider
+    let request = provider
         .client
         .get(format!("{}/models", provider.base_url))
         .bearer_auth(provider.key())
-        .timeout(Duration::from_secs(4))
+        .timeout(Duration::from_secs(4));
+    let request = if provider.kind == Kind::OpenCode {
+        request.header("x-opencode-session", "shortcutai-desktop")
+    } else {
+        request
+    };
+    request
         .send()
         .await
         .map(|response| response.status().is_success())

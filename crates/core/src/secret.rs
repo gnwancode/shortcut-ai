@@ -63,6 +63,86 @@ pub fn read_legacy_fernet(paths: &AppPaths, provider: &str) -> Option<String> {
     String::from_utf8(plaintext).ok()
 }
 
+/// Encrypt a small payload with DPAPI (per-user, per-machine).
+#[cfg(windows)]
+pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::{CryptProtectData, CRYPT_INTEGER_BLOB};
+
+    if data.is_empty() {
+        return None;
+    }
+    unsafe {
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: data.len() as u32,
+            pbData: data.as_ptr() as *mut u8,
+        };
+        let mut output: CRYPT_INTEGER_BLOB = std::mem::zeroed();
+        let ok = CryptProtectData(
+            &input,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+            &mut output,
+        );
+        if ok == 0 || output.pbData.is_null() {
+            return None;
+        }
+        let bytes = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
+        LocalFree(output.pbData as *mut core::ffi::c_void);
+        Some(bytes)
+    }
+}
+
+/// Decrypt a DPAPI payload created by [`protect`].
+#[cfg(windows)]
+pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::{CryptUnprotectData, CRYPT_INTEGER_BLOB};
+
+    if data.is_empty() {
+        return None;
+    }
+    unsafe {
+        let input = CRYPT_INTEGER_BLOB {
+            cbData: data.len() as u32,
+            pbData: data.as_ptr() as *mut u8,
+        };
+        let mut output: CRYPT_INTEGER_BLOB = std::mem::zeroed();
+        let mut description: *mut u16 = std::ptr::null_mut();
+        let ok = CryptUnprotectData(
+            &input,
+            &mut description,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+            &mut output,
+        );
+        if !description.is_null() {
+            LocalFree(description as *mut core::ffi::c_void);
+        }
+        if ok == 0 || output.pbData.is_null() {
+            return None;
+        }
+        let bytes = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
+        LocalFree(output.pbData as *mut core::ffi::c_void);
+        Some(bytes)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn protect(data: &[u8]) -> Option<Vec<u8>> {
+    Some(data.to_vec())
+}
+
+#[cfg(not(windows))]
+pub fn unprotect(data: &[u8]) -> Option<Vec<u8>> {
+    Some(data.to_vec())
+}
+
 #[cfg(windows)]
 mod platform {
     use std::ptr;

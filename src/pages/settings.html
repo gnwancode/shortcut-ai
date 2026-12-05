@@ -23,6 +23,7 @@
     <div class="settings-container">
       <nav class="settings-sidebar">
         <div class="sidebar-item active" data-section="general"><span>Umum</span></div>
+        <div class="sidebar-item" data-section="screen"><span>Layar</span></div>
         <div class="sidebar-item" data-section="providers"><span>Provider AI</span></div>
         <div class="sidebar-item" data-section="prompts"><span>Custom Prompt</span></div>
         <div class="sidebar-item" data-section="history"><span>Riwayat</span></div>
@@ -78,6 +79,65 @@
               <span>Auto-paste hasil ke aplikasi asal</span>
             </label>
             <span class="form-hint">Hasil disalin ke clipboard lalu ditempel otomatis ke window yang aktif sebelum popup dibuka.</span>
+          </div>
+        </section>
+
+        <!-- ============================ SCREEN ============================= -->
+        <section class="settings-section" id="section-screen">
+          <h2 class="section-title">Layar</h2>
+          <p class="section-desc">
+            Context Capsule membaca window aktif hanya saat kamu menekan hotkey. Tidak ada capture
+            di background, dan tidak ada data yang dikirim sampai kamu memilih aksi.
+          </p>
+
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="screenEnabled" checked />
+              <span class="toggle-slider"></span>
+              <span>Aktifkan Context Capsule</span>
+            </label>
+            <span class="form-hint">Hotkey layar tidak didaftarkan saat mode ini nonaktif.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="screenHotkeyInput">Hotkey layar</label>
+            <input id="screenHotkeyInput" class="input hotkey-display" readonly value="CommandOrControl+Shift+S" />
+            <span class="form-hint">
+              Global shortcut bersifat eksklusif: kombinasi ini diambil alih dari aplikasi lain.
+              Ctrl+Shift+S adalah Save As di banyak app — ganti bila mengganggu.
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="storeScreenThumb" checked />
+              <span class="toggle-slider"></span>
+              <span>Simpan thumbnail 24 jam (terenkripsi)</span>
+            </label>
+            <span class="form-hint">
+              Thumbnail disimpan lokal dengan DPAPI dan dihapus otomatis setelah 24 jam.
+              Teks konteks tetap tersimpan di riwayat.
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="redactSensitive" checked />
+              <span class="toggle-slider"></span>
+              <span>Redaksi data sensitif</span>
+            </label>
+            <span class="form-hint">
+              API key, bearer token, email, dan nomor kartu diganti sebelum dikirim ke model.
+            </span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="screenDenylist">Aplikasi yang dikecualikan</label>
+            <textarea id="screenDenylist" class="input" placeholder="keepass.exe&#10;1password.exe" spellcheck="false"></textarea>
+            <span class="form-hint">
+              Satu nama proses per baris. Password manager dan layar login sudah dikecualikan
+              secara default.
+            </span>
           </div>
         </section>
 
@@ -201,6 +261,28 @@
                 <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openrouter')">Save &amp; Use</button>
               </div>
             </article>
+
+            <article class="provider-card" id="card-opencode">
+              <div class="provider-header">
+                <span class="provider-icon">OC</span>
+                <div class="provider-info">
+                  <div class="provider-name">OpenCode Go</div>
+                  <div class="provider-type">Cloud · BYOK · vision</div>
+                </div>
+                <div class="provider-status"><span class="badge" id="status-opencode">Tidak dikonfigurasi</span></div>
+              </div>
+              <div class="provider-fields">
+                <div class="form-group">
+                  <label class="form-label" for="opencode-key">API key</label>
+                  <input id="opencode-key" class="input" placeholder="oc_sk_…" spellcheck="false" autocomplete="off" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="opencode-model">Model default</label>
+                  <input id="opencode-model" class="input" value="claude-haiku-5-5" spellcheck="false" />
+                </div>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('opencode')">Save &amp; Use</button>
+              </div>
+            </article>
           </div>
         </section>
 
@@ -256,7 +338,7 @@
             <span class="about-logo">⚡</span>
             <div>
               <div class="about-name">shortcutAI</div>
-              <div class="about-version">Versi 0.3.0 · Rust + Tauri · MIT License</div>
+              <div class="about-version">Versi 0.4.0 · Rust + Tauri · MIT License</div>
               <div class="about-desc">
                 Sorot teks, tekan <span id="aboutHotkey">Ctrl+Shift+Q</span>, pilih aksi. Semua data
                 tersimpan lokal di <code>~/.rightclick-ai</code>.
@@ -304,6 +386,7 @@
           <label class="toggle"><input type="checkbox" id="pmCtText" checked /><span class="toggle-slider"></span><span>Teks</span></label>
           <label class="toggle"><input type="checkbox" id="pmCtCode" /><span class="toggle-slider"></span><span>Kode</span></label>
           <label class="toggle"><input type="checkbox" id="pmCtImage" /><span class="toggle-slider"></span><span>Gambar</span></label>
+          <label class="toggle"><input type="checkbox" id="pmCtScreen" /><span class="toggle-slider"></span><span>Layar</span></label>
         </div>
 
         <div class="prompt-modal-actions">

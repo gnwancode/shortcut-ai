@@ -25,9 +25,15 @@ fn post(provider: &ConfiguredProvider, path: &str, body: &Value) -> RequestBuild
 }
 
 fn payload(messages: &[Message], model: &str, stream: bool) -> Value {
-    let formatted: Vec<Value> = messages
-        .iter()
-        .map(|message| match &message.image {
+    let mut system_parts: Vec<String> = Vec::new();
+    let mut formatted: Vec<Value> = Vec::new();
+
+    for message in messages {
+        if message.role == "system" {
+            system_parts.push(message.content.clone());
+            continue;
+        }
+        formatted.push(match &message.image {
             Some(image) => json!({
                 "role": message.role,
                 "content": [
@@ -43,16 +49,20 @@ fn payload(messages: &[Message], model: &str, stream: bool) -> Value {
                 ]
             }),
             None => json!({"role": message.role, "content": message.content}),
-        })
-        .collect();
+        });
+    }
 
-    json!({
+    let mut body = json!({
         "model": model,
         "messages": formatted,
         "temperature": TEMPERATURE,
         "max_tokens": MAX_TOKENS,
         "stream": stream,
-    })
+    });
+    if !system_parts.is_empty() {
+        body["system"] = Value::String(system_parts.join("\n\n"));
+    }
+    body
 }
 
 pub async fn complete(
@@ -233,4 +243,28 @@ pub async fn health(provider: &ConfiguredProvider) -> bool {
         .await
         .map(|response| response.status().is_success())
         .unwrap_or(false)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_message_moves_to_top_level() {
+        let messages = vec![
+            Message {
+                role: "system".to_string(),
+                content: "guard".to_string(),
+                image: None,
+            },
+            Message {
+                role: "user".to_string(),
+                content: "hi".to_string(),
+                image: None,
+            },
+        ];
+        let body = payload(&messages, "model", false);
+        assert_eq!(body["system"], "guard");
+        assert_eq!(body["messages"].as_array().unwrap().len(), 1);
+        assert_eq!(body["messages"][0]["role"], "user");
+    }
 }

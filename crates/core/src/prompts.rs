@@ -1,7 +1,8 @@
 //! Default prompts and template resolution.
 //!
 //! Templates and the language map mirror the Python backend exactly so output
-//! stays identical after the migration.
+//! stays identical after the migration. Screen actions are new in v0.4 and are
+//! only shown by the Context Capsule (`content_types: ["screen"]`).
 
 use crate::config::CustomPrompt;
 use crate::error::{Error, Result};
@@ -23,81 +24,186 @@ pub const LANGUAGES: [(&str, &str); 14] = [
     ("ms", "Melayu (Malay)"),
 ];
 
-pub fn default_prompts() -> Vec<CustomPrompt> {
+fn prompt(
+    id: &str,
+    name: &str,
+    icon: &str,
+    template: &str,
+    description: &str,
+    content_types: &[&str],
+    needs_vision: bool,
+) -> CustomPrompt {
+    CustomPrompt {
+        id: id.to_string(),
+        name: name.to_string(),
+        icon: icon.to_string(),
+        prompt_template: template.to_string(),
+        description: description.to_string(),
+        content_types: content_types.iter().map(|kind| kind.to_string()).collect(),
+        needs_vision,
+    }
+}
+
+/// Clipboard actions available in the text/selection popup.
+pub fn base_prompts() -> Vec<CustomPrompt> {
     vec![
-        CustomPrompt {
-            id: "translate".into(),
-            name: "Terjemahkan".into(),
-            icon: "🌐".into(),
-            prompt_template: "Terjemahkan teks berikut ke bahasa {target_lang}. Berikan HANYA hasil terjemahan, tanpa penjelasan tambahan.\n\nTeks:\n{content}".into(),
-            description: "Terjemahkan teks ke bahasa lain".into(),
-            content_types: vec!["text".into()],
-        },
-        CustomPrompt {
-            id: "explain".into(),
-            name: "Jelaskan".into(),
-            icon: "📖".into(),
-            prompt_template: "Jelaskan teks berikut dengan bahasa yang sederhana dan mudah dipahami, seperti menjelaskan ke anak berusia 10 tahun. Gunakan bahasa Indonesia.\n\nTeks:\n{content}".into(),
-            description: "Jelaskan teks dengan sederhana".into(),
-            content_types: vec!["text".into()],
-        },
-        CustomPrompt {
-            id: "summarize".into(),
-            name: "Ringkas".into(),
-            icon: "📝".into(),
-            prompt_template: "Buat ringkasan singkat dan padat dari teks berikut dalam bahasa Indonesia. Fokus pada poin-poin utama.\n\nTeks:\n{content}".into(),
-            description: "Buat ringkasan singkat".into(),
-            content_types: vec!["text".into()],
-        },
-        CustomPrompt {
-            id: "fix_writing".into(),
-            name: "Perbaiki Tulisan".into(),
-            icon: "✍️".into(),
-            prompt_template: "Perbaiki tata bahasa, ejaan, dan gaya penulisan dari teks berikut agar lebih profesional dan rapi. Berikan HANYA hasil perbaikan.\n\nTeks:\n{content}".into(),
-            description: "Perbaiki grammar & profesional-kan".into(),
-            content_types: vec!["text".into()],
-        },
-        CustomPrompt {
-            id: "explain_code".into(),
-            name: "Jelaskan Kode".into(),
-            icon: "🐛".into(),
-            prompt_template: "Jelaskan kode berikut dengan bahasa Indonesia yang mudah dipahami. Jelaskan apa yang dilakukan setiap bagian penting.\n\nKode:\n```\n{content}\n```".into(),
-            description: "Jelaskan apa yang dilakukan kode".into(),
-            content_types: vec!["code".into()],
-        },
-        CustomPrompt {
-            id: "review_code".into(),
-            name: "Review Kode".into(),
-            icon: "🔍".into(),
-            prompt_template: "Review kode berikut. Identifikasi bug potensial, masalah keamanan, dan berikan saran perbaikan. Gunakan bahasa Indonesia.\n\nKode:\n```\n{content}\n```".into(),
-            description: "Temukan bug dan saran perbaikan".into(),
-            content_types: vec!["code".into()],
-        },
-        CustomPrompt {
-            id: "describe_image".into(),
-            name: "Jelaskan Gambar".into(),
-            icon: "🖼️".into(),
-            prompt_template: "Deskripsikan gambar ini dengan detail dalam bahasa Indonesia. Jelaskan apa yang terlihat, konteks, dan informasi penting lainnya.".into(),
-            description: "Deskripsikan isi gambar".into(),
-            content_types: vec!["image".into()],
-        },
-        CustomPrompt {
-            id: "ocr".into(),
-            name: "Ekstrak Teks (OCR)".into(),
-            icon: "📄".into(),
-            prompt_template: "Ekstrak semua teks yang terlihat dalam gambar ini. Berikan HANYA teks yang ditemukan, tanpa penjelasan tambahan. Pertahankan format asli sebisa mungkin.".into(),
-            description: "Ambil teks dari gambar".into(),
-            content_types: vec!["image".into()],
-        },
-        CustomPrompt {
-            id: "ask_ai".into(),
-            name: "Tanya AI".into(),
-            icon: "💬".into(),
-            prompt_template: "{user_prompt}\n\nKonteks:\n{content}".into(),
-            description: "Tanya AI dengan prompt bebas".into(),
-            content_types: vec!["text".into(), "code".into(), "image".into()],
-        },
+        prompt(
+            "translate",
+            "Terjemahkan",
+            "🌐",
+            "Terjemahkan teks berikut ke bahasa {target_lang}. Berikan HANYA hasil terjemahan, tanpa penjelasan tambahan.\n\nTeks:\n{content}",
+            "Terjemahkan teks ke bahasa lain",
+            &["text"],
+            false,
+        ),
+        prompt(
+            "explain",
+            "Jelaskan",
+            "📖",
+            "Jelaskan teks berikut dengan bahasa yang sederhana dan mudah dipahami, seperti menjelaskan ke anak berusia 10 tahun. Gunakan bahasa Indonesia.\n\nTeks:\n{content}",
+            "Jelaskan teks dengan sederhana",
+            &["text"],
+            false,
+        ),
+        prompt(
+            "summarize",
+            "Ringkas",
+            "📝",
+            "Buat ringkasan singkat dan padat dari teks berikut dalam bahasa Indonesia. Fokus pada poin-poin utama.\n\nTeks:\n{content}",
+            "Buat ringkasan singkat",
+            &["text"],
+            false,
+        ),
+        prompt(
+            "fix_writing",
+            "Perbaiki Tulisan",
+            "✍️",
+            "Perbaiki tata bahasa, ejaan, dan gaya penulisan dari teks berikut agar lebih profesional dan rapi. Berikan HANYA hasil perbaikan.\n\nTeks:\n{content}",
+            "Perbaiki grammar & profesional-kan",
+            &["text"],
+            false,
+        ),
+        prompt(
+            "explain_code",
+            "Jelaskan Kode",
+            "🐛",
+            "Jelaskan kode berikut dengan bahasa Indonesia yang mudah dipahami. Jelaskan apa yang dilakukan setiap bagian penting.\n\nKode:\n```\n{content}\n```",
+            "Jelaskan apa yang dilakukan kode",
+            &["code"],
+            false,
+        ),
+        prompt(
+            "review_code",
+            "Review Kode",
+            "🔍",
+            "Review kode berikut. Identifikasi bug potensial, masalah keamanan, dan berikan saran perbaikan. Gunakan bahasa Indonesia.\n\nKode:\n```\n{content}\n```",
+            "Temukan bug dan saran perbaikan",
+            &["code"],
+            false,
+        ),
+        prompt(
+            "describe_image",
+            "Jelaskan Gambar",
+            "🖼️",
+            "Deskripsikan gambar ini dengan detail dalam bahasa Indonesia. Jelaskan apa yang terlihat, konteks, dan informasi penting lainnya.",
+            "Deskripsikan isi gambar",
+            &["image"],
+            true,
+        ),
+        prompt(
+            "ocr",
+            "Ekstrak Teks (OCR)",
+            "📄",
+            "Ekstrak semua teks yang terlihat dalam gambar ini. Berikan HANYA teks yang ditemukan, tanpa penjelasan tambahan. Pertahankan format asli sebisa mungkin.",
+            "Ambil teks dari gambar",
+            &["image"],
+            true,
+        ),
+        prompt(
+            "ask_ai",
+            "Tanya AI",
+            "💬",
+            "{user_prompt}\n\nKonteks:\n{content}",
+            "Tanya AI dengan prompt bebas",
+            &["text", "code", "image"],
+            false,
+        ),
     ]
+}
+
+/// Screen actions shown by the Context Capsule.
+pub fn screen_prompts() -> Vec<CustomPrompt> {
+    vec![
+        prompt(
+            "screen_explain",
+            "Jelaskan Layar",
+            "🖥️",
+            "Jelaskan apa yang sedang saya kerjakan di layar ini. Sebutkan aplikasi, konteks, dan hal penting yang terlihat. Gunakan bahasa Indonesia yang ringkas.\n\n{content}",
+            "Pahami apa yang sedang dikerjakan",
+            &["screen"],
+            false,
+        ),
+        prompt(
+            "screen_summarize",
+            "Ringkas Layar",
+            "📝",
+            "Ringkas isi layar ini ke poin-poin utama. Gunakan bahasa Indonesia.\n\n{content}",
+            "Ringkas isi layar",
+            &["screen"],
+            false,
+        ),
+        prompt(
+            "screen_troubleshoot",
+            "Cari Masalah",
+            "🛠️",
+            "Identifikasi error, masalah, atau hal yang salah di layar ini, lalu jelaskan solusinya. Gunakan bahasa Indonesia.\n\n{content}",
+            "Cari error dan solusinya",
+            &["screen"],
+            false,
+        ),
+        prompt(
+            "screen_next",
+            "Langkah Berikutnya",
+            "➡️",
+            "Berdasarkan layar ini, apa langkah berikutnya yang sebaiknya saya lakukan? Berikan langkah konkret. Gunakan bahasa Indonesia.\n\n{content}",
+            "Saran langkah selanjutnya",
+            &["screen"],
+            false,
+        ),
+        prompt(
+            "screen_reply",
+            "Buat Balasan",
+            "💬",
+            "Buat balasan yang sesuai untuk konteks di layar ini. Gunakan bahasa Indonesia yang natural.\n\n{content}",
+            "Draf balasan untuk konteks ini",
+            &["screen"],
+            false,
+        ),
+        prompt(
+            "screen_ui_review",
+            "Review Tampilan",
+            "🎨",
+            "Review tampilan UI ini secara visual: layout, hierarki, kontras, dan elemen yang bisa diperbaiki. Gunakan bahasa Indonesia.\n\n{content}",
+            "Review visual UI di layar",
+            &["screen"],
+            true,
+        ),
+        prompt(
+            "screen_ask",
+            "Tanya Layar",
+            "❓",
+            "{user_prompt}\n\nKonteks layar:\n{content}",
+            "Tanya apa saja tentang layar",
+            &["screen"],
+            false,
+        ),
+    ]
+}
+
+pub fn default_prompts() -> Vec<CustomPrompt> {
+    let mut prompts = base_prompts();
+    prompts.extend(screen_prompts());
+    prompts
 }
 
 pub fn language_name(code: &str) -> String {
@@ -146,7 +252,7 @@ mod tests {
     use super::*;
 
     fn prompts() -> Vec<CustomPrompt> {
-        default_prompts()
+        base_prompts()
     }
 
     #[test]
@@ -213,5 +319,37 @@ mod tests {
         assert!(has_target_lang(translate));
         let explain = defaults.iter().find(|p| p.id == "explain").unwrap();
         assert!(!has_target_lang(explain));
+    }
+
+    #[test]
+    fn screen_actions_use_the_screen_content_type() {
+        let screen = screen_prompts();
+        assert_eq!(screen.len(), 7);
+        assert!(screen
+            .iter()
+            .all(|prompt| prompt.content_types == vec!["screen".to_string()]));
+        assert!(
+            screen
+                .iter()
+                .find(|prompt| prompt.id == "screen_ui_review")
+                .unwrap()
+                .needs_vision
+        );
+    }
+
+    #[test]
+    fn screen_prompt_includes_screen_text() {
+        let prompts = default_prompts();
+        let out = resolve(
+            &prompts,
+            "screen_explain",
+            "Aplikasi: Chrome\nTeks layar: error 500",
+            None,
+            None,
+            "id",
+        )
+        .unwrap();
+        assert!(out.contains("error 500"));
+        assert!(out.contains("Jelaskan"));
     }
 }

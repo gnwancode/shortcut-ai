@@ -18,7 +18,7 @@ use crate::secret;
 use crate::util::atomic_write_json;
 
 pub const API_KEY_PLACEHOLDER: &str = "[stored-in-credential-manager]";
-pub const PROVIDER_NAMES: [&str; 4] = ["openai", "gemini", "anthropic", "openrouter"];
+pub const PROVIDER_NAMES: [&str; 5] = ["openai", "gemini", "anthropic", "openrouter", "opencode"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -58,9 +58,15 @@ pub struct Settings {
     pub gemini: ProviderConfig,
     pub anthropic: ProviderConfig,
     pub openrouter: ProviderConfig,
+    pub opencode: ProviderConfig,
     pub active_provider: String,
     pub stream_responses: bool,
     pub auto_paste: bool,
+    pub screen_hotkey: String,
+    pub screen_enabled: bool,
+    pub store_screen_thumb: bool,
+    pub redact_sensitive: bool,
+    pub screen_denylist: Vec<String>,
 }
 
 impl Default for Settings {
@@ -94,9 +100,20 @@ impl Default for Settings {
                 base_url: Some("https://openrouter.ai/api/v1".to_string()),
                 default_model: Some("meta-llama/llama-3.3-70b-instruct".to_string()),
             },
+            opencode: ProviderConfig {
+                enabled: false,
+                api_key: None,
+                base_url: Some("https://opencode.ai/zen/go/v1".to_string()),
+                default_model: Some("claude-haiku-5-5".to_string()),
+            },
             active_provider: "ollama".to_string(),
             stream_responses: true,
             auto_paste: false,
+            screen_hotkey: "CommandOrControl+Shift+S".to_string(),
+            screen_enabled: true,
+            store_screen_thumb: true,
+            redact_sensitive: true,
+            screen_denylist: Vec::new(),
         }
     }
 }
@@ -108,6 +125,7 @@ impl Settings {
             "gemini" => Some(&self.gemini),
             "anthropic" => Some(&self.anthropic),
             "openrouter" => Some(&self.openrouter),
+            "opencode" => Some(&self.opencode),
             _ => None,
         }
     }
@@ -118,6 +136,7 @@ impl Settings {
             "gemini" => Some(&mut self.gemini),
             "anthropic" => Some(&mut self.anthropic),
             "openrouter" => Some(&mut self.openrouter),
+            "opencode" => Some(&mut self.opencode),
             _ => None,
         }
     }
@@ -166,6 +185,9 @@ pub struct CustomPrompt {
     pub prompt_template: String,
     pub description: String,
     pub content_types: Vec<String>,
+    /// The action is much better with a screenshot (layout, charts, UI review).
+    #[serde(default)]
+    pub needs_vision: bool,
 }
 
 impl Default for CustomPrompt {
@@ -177,6 +199,7 @@ impl Default for CustomPrompt {
             prompt_template: String::new(),
             description: String::new(),
             content_types: vec!["text".to_string()],
+            needs_vision: false,
         }
     }
 }
@@ -281,21 +304,15 @@ impl ConfigStore {
         }
 
         let mut merged = serde_json::to_value(self.settings())?;
-        deep_merge(&mut merged, Value::Object(patch));
 
         // Remember which providers the caller explicitly cleared. Only those may
         // lose their stored secret, and only after the new settings are saved.
-        let cleared: Vec<&str> = PROVIDER_NAMES
-            .iter()
-            .filter(|name| {
-                merged
-                    .get(**name)
-                    .and_then(Value::as_object)
-                    .map(|provider| matches!(provider.get("api_key"), Some(Value::Null)))
-                    .unwrap_or(false)
-            })
-            .copied()
-            .collect();
+        // Do not infer this from the merged settings: providers without a key
+        // would look "cleared" on every unrelated update and wipe credentials
+        // that simply were not loaded into this config instance.
+        let cleared = cleared_providers(&patch);
+
+        deep_merge(&mut merged, Value::Object(patch));
 
         let next: Settings = serde_json::from_value(merged)
             .map_err(|err| Error::msg(format!("Invalid settings: {err}")))?;
@@ -309,6 +326,15 @@ impl ConfigStore {
         if next.hotkey.trim().is_empty() {
             return Err(Error::msg("Hotkey cannot be empty"));
         }
+        if next
+            .screen_hotkey
+            .trim()
+            .eq_ignore_ascii_case(next.hotkey.trim())
+        {
+            return Err(Error::msg(
+                "Hotkey layar harus berbeda dari hotkey clipboard",
+            ));
+        }
 
         {
             let mut guard = self
@@ -320,7 +346,7 @@ impl ConfigStore {
         self.save()?;
 
         for name in cleared {
-            let _ = secret::delete(name);
+            let _ = secret::delete(&name);
         }
 
         Ok(self.settings_view())
@@ -388,6 +414,31 @@ impl ConfigStore {
     }
 }
 
+/// Providers whose stored key the patch explicitly clears.
+///
+/// Only an explicit `null` or blank `api_key` counts; an absent field must
+/// never delete a secret that this config instance merely failed to load.
+fn cleared_providers(patch: &serde_json::Map<String, Value>) -> Vec<String> {
+    PROVIDER_NAMES
+        .iter()
+        .filter(|name| {
+            patch
+                .get(**name)
+                .and_then(Value::as_object)
+                .and_then(|provider| provider.get("api_key"))
+                .map(|value| {
+                    value.is_null()
+                        || value
+                            .as_str()
+                            .map(|key| key.trim().is_empty())
+                            .unwrap_or(false)
+                })
+                .unwrap_or(false)
+        })
+        .map(|name| name.to_string())
+        .collect()
+}
+
 fn load_settings(paths: &AppPaths) -> (Settings, bool) {
     let path = paths.config();
     if !path.exists() {
@@ -448,7 +499,21 @@ fn load_prompts(paths: &AppPaths) -> Vec<CustomPrompt> {
     if path.exists() {
         if let Ok(raw) = fs::read_to_string(&path) {
             match serde_json::from_str::<Vec<CustomPrompt>>(&raw) {
-                Ok(prompts) if !prompts.is_empty() => return prompts,
+                Ok(mut prompts) if !prompts.is_empty() => {
+                    // v0.4: add the screen actions once for existing installs.
+                    if !prompts
+                        .iter()
+                        .any(|prompt| prompt.content_types.iter().any(|kind| kind == "screen"))
+                    {
+                        for prompt in crate::prompts::screen_prompts() {
+                            if !prompts.iter().any(|existing| existing.id == prompt.id) {
+                                prompts.push(prompt);
+                            }
+                        }
+                        let _ = atomic_write_json(&path, &prompts);
+                    }
+                    return prompts;
+                }
                 Ok(_) => {}
                 Err(err) => tracing::warn!(?err, "custom_prompts.json is invalid; using defaults"),
             }
@@ -548,5 +613,22 @@ mod tests {
             .unwrap();
         assert!(view["openai"]["api_key"].is_null());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn only_explicit_clears_delete_secrets() {
+        let cleared = |value: Value| cleared_providers(value.as_object().unwrap());
+        // Unrelated updates must not look like a clear for every provider whose
+        // key was not loaded into this config instance.
+        assert!(cleared(json!({"screen_denylist": [], "hotkey": "x"})).is_empty());
+        assert!(cleared(json!({"opencode": {"default_model": "m"}})).is_empty());
+        assert_eq!(
+            cleared(json!({"opencode": {"api_key": null}})),
+            vec!["opencode".to_string()]
+        );
+        assert_eq!(
+            cleared(json!({"openai": {"api_key": "   "}})),
+            vec!["openai".to_string()]
+        );
     }
 }

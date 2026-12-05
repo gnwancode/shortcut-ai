@@ -43,35 +43,45 @@ fn request(
 }
 
 fn payload(messages: &[Message]) -> Value {
-    let contents: Vec<Value> = messages
-        .iter()
-        .map(|message| {
-            let mut parts: Vec<Value> = Vec::new();
-            if !message.content.is_empty() {
-                parts.push(json!({"text": message.content}));
-            }
-            if let Some(image) = &message.image {
-                parts.push(json!({
-                    "inlineData": {
-                        "mimeType": image.mime,
-                        "data": image.base64
-                    }
-                }));
-            }
-            json!({
-                "role": if message.role == "assistant" { "model" } else { "user" },
-                "parts": parts
-            })
-        })
-        .collect();
+    let mut system_parts: Vec<String> = Vec::new();
+    let mut contents: Vec<Value> = Vec::new();
 
-    json!({
+    for message in messages {
+        if message.role == "system" {
+            system_parts.push(message.content.clone());
+            continue;
+        }
+        let mut parts: Vec<Value> = Vec::new();
+        if !message.content.is_empty() {
+            parts.push(json!({"text": message.content}));
+        }
+        if let Some(image) = &message.image {
+            parts.push(json!({
+                "inlineData": {
+                    "mimeType": image.mime,
+                    "data": image.base64
+                }
+            }));
+        }
+        contents.push(json!({
+            "role": if message.role == "assistant" { "model" } else { "user" },
+            "parts": parts
+        }));
+    }
+
+    let mut body = json!({
         "contents": contents,
         "generationConfig": {
             "temperature": TEMPERATURE,
             "maxOutputTokens": MAX_TOKENS,
         }
-    })
+    });
+    if !system_parts.is_empty() {
+        body["systemInstruction"] = json!({
+            "parts": [{"text": system_parts.join("\n\n")}]
+        });
+    }
+    body
 }
 
 fn candidate_text(value: &Value) -> String {
@@ -244,4 +254,27 @@ pub async fn health(provider: &ConfiguredProvider) -> bool {
         .await
         .map(|response| response.status().is_success())
         .unwrap_or(false)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_message_moves_to_system_instruction() {
+        let messages = vec![
+            Message {
+                role: "system".to_string(),
+                content: "guard".to_string(),
+                image: None,
+            },
+            Message {
+                role: "user".to_string(),
+                content: "hi".to_string(),
+                image: None,
+            },
+        ];
+        let body = payload(&messages);
+        assert_eq!(body["systemInstruction"]["parts"][0]["text"], "guard");
+        assert_eq!(body["contents"].as_array().unwrap().len(), 1);
+    }
 }
