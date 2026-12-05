@@ -147,7 +147,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Test mencakup 45 kasus: deteksi konten, resolusi prompt, migrasi config/history,
+Test mencakup 47 kasus: deteksi konten, resolusi prompt, migrasi config/history,
 FTS, escaping wildcard, Fernet legacy (token asli dari Python), Credential Manager
 roundtrip UTF-16, dan parser streaming semua provider (mock HTTP), termasuk
 pembatalan request.

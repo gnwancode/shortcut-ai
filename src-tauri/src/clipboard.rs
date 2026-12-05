@@ -16,30 +16,47 @@ const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 
 pub fn capture(app: &AppHandle) -> ClipboardPayload {
     let text = app.clipboard().read_text().unwrap_or_default();
+    tracing::debug!(chars = text.chars().count(), "clipboard text read");
     let mut payload = ClipboardPayload {
         text,
         ..Default::default()
     };
 
-    if let Ok(image) = app.clipboard().read_image() {
-        if let Some((base64, mime)) = encode_rgba(image.rgba(), image.width(), image.height()) {
-            payload.image_base64 = Some(base64);
-            payload.image_mime_type = Some(mime);
-            payload.has_image = true;
-            return payload;
+    match app.clipboard().read_image() {
+        Ok(image) => {
+            tracing::info!(
+                width = image.width(),
+                height = image.height(),
+                "clipboard bitmap found"
+            );
+            if let Some((base64, mime)) = encode_rgba(image.rgba(), image.width(), image.height()) {
+                payload.image_base64 = Some(base64);
+                payload.image_mime_type = Some(mime);
+                payload.has_image = true;
+                return payload;
+            }
+            tracing::warn!("clipboard bitmap could not be encoded");
         }
+        Err(error) => tracing::warn!(?error, "clipboard bitmap read failed"),
     }
 
-    if let Some(path) = platform::image_file_from_clipboard() {
-        if let Some((base64, mime)) = encode_file(&path) {
-            // Explorer also puts the path on the clipboard as text.
-            if payload.text.trim().trim_matches('"') == path.to_string_lossy() {
-                payload.text.clear();
+    match platform::image_file_from_clipboard() {
+        Some(path) => {
+            tracing::info!(?path, "clipboard file found");
+            match encode_file(&path) {
+                Some((base64, mime)) => {
+                    // Explorer also puts the path on the clipboard as text.
+                    if payload.text.trim().trim_matches('"') == path.to_string_lossy() {
+                        payload.text.clear();
+                    }
+                    payload.image_base64 = Some(base64);
+                    payload.image_mime_type = Some(mime);
+                    payload.has_image = true;
+                }
+                None => tracing::warn!(?path, "clipboard image file could not be encoded"),
             }
-            payload.image_base64 = Some(base64);
-            payload.image_mime_type = Some(mime);
-            payload.has_image = true;
         }
+        None => tracing::debug!("no clipboard image file"),
     }
 
     payload
