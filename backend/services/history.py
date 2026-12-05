@@ -23,9 +23,16 @@ _local = threading.local()
 def _get_conn() -> sqlite3.Connection:
     """Get a thread-local database connection."""
     if not hasattr(_local, "conn") or _local.conn is None:
-        _local.conn = sqlite3.connect(str(DB_FILE))
+        _local.conn = sqlite3.connect(str(DB_FILE), timeout=5.0, check_same_thread=False)
         _local.conn.row_factory = sqlite3.Row
-        _local.conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            _local.conn.execute("PRAGMA journal_mode=WAL")
+        except Exception:
+            pass
+        try:
+            _local.conn.execute("PRAGMA busy_timeout=5000")
+        except Exception:
+            pass
         _local.conn.execute("PRAGMA foreign_keys=ON")
     return _local.conn
 
@@ -68,15 +75,34 @@ def save_interaction(
     
     Returns the new row ID.
     """
+    import time as _time
+
+    # Hard caps so unbounded provider output can't bloat SQLite.
+    MAX_RESPONSE_CHARS = 100_000
+    if response and len(response) > MAX_RESPONSE_CHARS:
+        response = response[:MAX_RESPONSE_CHARS]
+
     conn = _get_conn()
     now = datetime.now(timezone.utc).isoformat()
-    cursor = conn.execute(
-        """INSERT INTO interactions (action_id, content_preview, response, provider, model, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)""",
-        (action_id, content_preview[:500] if content_preview else "", response, provider, model, now),
-    )
-    conn.commit()
-    return cursor.lastrowid
+    last_exc = None
+    for attempt in range(3):
+        try:
+            cursor = conn.execute(
+                """INSERT INTO interactions (action_id, content_preview, response, provider, model, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (action_id, content_preview[:500] if content_preview else "", response, provider, model, now),
+            )
+            conn.commit()
+            return int(cursor.lastrowid or 0)
+        except sqlite3.OperationalError as e:
+            last_exc = e
+            if "locked" in str(e).lower() and attempt < 2:
+                _time.sleep(0.05 * (attempt + 1))
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+    return 0
 
 
 def get_history(limit: int = 50, offset: int = 0) -> list[dict]:
@@ -145,11 +171,24 @@ def delete_interaction(interaction_id: int) -> bool:
     return cursor.rowcount > 0
 
 
+def clear_all_history() -> int:
+    """
+    Delete all interactions from history.
+    Returns the number of deleted rows.
+    """
+    conn = _get_conn()
+    cursor = conn.execute("DELETE FROM interactions")
+    conn.commit()
+    return cursor.rowcount
+
+
 def get_interactions_by_ids(interaction_ids: list[int]) -> list[dict]:
     """
     Get multiple interactions by ID list, including full responses.
     Used for export.
     """
+    if not interaction_ids:
+        return []
     conn = _get_conn()
     placeholders = ",".join("?" * len(interaction_ids))
     rows = conn.execute(

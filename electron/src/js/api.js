@@ -29,16 +29,27 @@ async function initAPI() {
   }
 }
 
+async function apiFetch(path, opts = {}) {
+  const res = await fetch(`${BACKEND_URL}${path}`, {
+    ...opts,
+    headers: apiHeaders(opts.headers || {}),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || `Request failed: ${res.status}`);
+  }
+  return res;
+}
+
 /**
  * Detect content type and get available actions.
  */
 async function detectContent(content, hasImage = false) {
-  const res = await fetch(`${BACKEND_URL}/api/ai/detect`, {
+  const res = await apiFetch('/api/ai/detect', {
     method: 'POST',
-    headers: apiHeaders({ 'Content-Type': 'application/json' }),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content, has_image: hasImage }),
   });
-  if (!res.ok) throw new Error(`Detection failed: ${res.status}`);
   return res.json();
 }
 
@@ -52,6 +63,9 @@ async function detectContent(content, hasImage = false) {
  */
 function executeActionStream(params, onChunk, onDone, onError) {
   const controller = new AbortController();
+  // Hard cap so a compromised/huge backend stream can't OOM the renderer.
+  const MAX_STREAM_CHARS = 200000;
+  let totalChars = 0;
 
   // 3-minute timeout
   const timeoutId = setTimeout(() => controller.abort(), 180000);
@@ -85,6 +99,12 @@ function executeActionStream(params, onChunk, onDone, onError) {
             try {
               const data = JSON.parse(line.slice(6));
               if (data.chunk) {
+                totalChars += data.chunk.length;
+                if (totalChars > MAX_STREAM_CHARS) {
+                  onError?.(new Error('Response truncated: exceeded 200k char limit'));
+                  controller.abort();
+                  return;
+                }
                 onChunk(data.chunk);
               }
               if (data.done) {
@@ -119,10 +139,7 @@ function executeActionStream(params, onChunk, onDone, onError) {
  * Get app settings.
  */
 async function getSettings() {
-  const res = await fetch(`${BACKEND_URL}/api/settings`, {
-    headers: apiHeaders(),
-  });
-  if (!res.ok) throw new Error(`Settings fetch failed: ${res.status}`);
+  const res = await apiFetch('/api/settings');
   return res.json();
 }
 
@@ -130,12 +147,11 @@ async function getSettings() {
  * Update app settings.
  */
 async function updateSettings(updates) {
-  const res = await fetch(`${BACKEND_URL}/api/settings`, {
+  const res = await apiFetch('/api/settings', {
     method: 'PUT',
-    headers: apiHeaders({ 'Content-Type': 'application/json' }),
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
   });
-  if (!res.ok) throw new Error(`Settings update failed: ${res.status}`);
   return res.json();
 }
 
@@ -143,10 +159,32 @@ async function updateSettings(updates) {
  * Get custom prompts.
  */
 async function getCustomPrompts() {
-  const res = await fetch(`${BACKEND_URL}/api/settings/prompts`, {
-    headers: apiHeaders(),
+  const res = await apiFetch('/api/settings/prompts');
+  return res.json();
+}
+
+async function createCustomPrompt(payload) {
+  const res = await apiFetch('/api/settings/prompts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`Prompts fetch failed: ${res.status}`);
+  return res.json();
+}
+
+async function updateCustomPrompt(promptId, payload) {
+  const res = await apiFetch(`/api/settings/prompts/${encodeURIComponent(promptId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return res.json();
+}
+
+async function deleteCustomPrompt(promptId) {
+  const res = await apiFetch(`/api/settings/prompts/${encodeURIComponent(promptId)}`, {
+    method: 'DELETE',
+  });
   return res.json();
 }
 
@@ -154,10 +192,7 @@ async function getCustomPrompts() {
  * Get available providers and their status.
  */
 async function getProviders() {
-  const res = await fetch(`${BACKEND_URL}/api/ai/providers`, {
-    headers: apiHeaders(),
-  });
-  if (!res.ok) throw new Error(`Providers fetch failed: ${res.status}`);
+  const res = await apiFetch('/api/ai/providers');
   return res.json();
 }
 
@@ -165,11 +200,7 @@ async function getProviders() {
  * Get interaction history.
  */
 async function getHistory(limit = 50, offset = 0) {
-  const res = await fetch(
-    `${BACKEND_URL}/api/ai/history?limit=${limit}&offset=${offset}`,
-    { headers: apiHeaders() }
-  );
-  if (!res.ok) throw new Error(`History fetch failed: ${res.status}`);
+  const res = await apiFetch(`/api/ai/history?limit=${limit}&offset=${offset}`);
   return res.json();
 }
 
@@ -177,11 +208,7 @@ async function getHistory(limit = 50, offset = 0) {
  * Delete a single history item.
  */
 async function deleteHistoryItem(id) {
-  const res = await fetch(`${BACKEND_URL}/api/ai/history/${id}`, {
-    method: 'DELETE',
-    headers: apiHeaders(),
-  });
-  if (!res.ok) throw new Error(`History delete failed: ${res.status}`);
+  const res = await apiFetch(`/api/ai/history/${id}`, { method: 'DELETE' });
   return res.json();
 }
 
@@ -189,9 +216,25 @@ async function deleteHistoryItem(id) {
  * Get a single history item with full response.
  */
 async function getHistoryItem(id) {
-  const res = await fetch(`${BACKEND_URL}/api/ai/history/${id}`, {
-    headers: apiHeaders(),
-  });
-  if (!res.ok) throw new Error(`History item fetch failed: ${res.status}`);
+  const res = await apiFetch(`/api/ai/history/${id}`);
   return res.json();
+}
+
+async function clearHistory() {
+  const res = await apiFetch('/api/ai/history', { method: 'DELETE' });
+  return res.json();
+}
+
+async function searchHistory(query, limit = 50) {
+  const res = await apiFetch(`/api/ai/history/search?q=${encodeURIComponent(query)}&limit=${limit}`);
+  return res.json();
+}
+
+async function exportHistory(ids) {
+  const res = await apiFetch('/api/ai/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  });
+  return res.text();
 }

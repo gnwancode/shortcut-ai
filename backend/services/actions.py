@@ -95,6 +95,32 @@ def clear_provider_cache():
     _provider_cache.clear()
 
 
+def _prepare_action(
+    action_id: str,
+    content: str,
+    target_lang: Optional[str],
+    user_prompt: Optional[str],
+    provider_name: Optional[str],
+    image_base64: Optional[str],
+    image_mime_type: Optional[str],
+) -> tuple[BaseProvider, AIMessage]:
+    """Shared: resolve provider + prompt + vision guard."""
+    provider = get_provider(provider_name)
+    if image_base64 and not getattr(provider, "supports_vision", False):
+        raise ValueError(
+            f"Provider '{provider.name}' tidak mendukung gambar. "
+            "Ganti ke provider vision (Ollama vision model / Gemini / OpenAI / Anthropic / OpenRouter) di Settings."
+        )
+    prompt = resolve_prompt(action_id, content, target_lang, user_prompt)
+    message = AIMessage(
+        role="user",
+        content=prompt,
+        image_base64=image_base64,
+        image_mime_type=image_mime_type,
+    )
+    return provider, message
+
+
 def resolve_prompt(
     action_id: str,
     content: str,
@@ -146,10 +172,13 @@ def resolve_prompt(
     resolved_lang = lang_map.get(target_lang or settings.language, target_lang or settings.language)
     
     template = prompt_obj.prompt_template
-    template = template.replace("{content}", content)
+    if action_id == "ask_ai" and not content.strip():
+        template = "{user_prompt}"
+    else:
+        template = template.replace("{content}", content)
     template = template.replace("{target_lang}", resolved_lang)
     template = template.replace("{user_prompt}", user_prompt or "")
-    return template
+    return template.strip()
 
 
 async def execute_action(
@@ -163,23 +192,17 @@ async def execute_action(
     model: Optional[str] = None,
 ) -> str:
     """Execute an AI action and return the full response."""
-    provider = get_provider(provider_name)
-    prompt = resolve_prompt(action_id, content, target_lang, user_prompt)
-    
-    message = AIMessage(
-        role="user",
-        content=prompt,
-        image_base64=image_base64,
-        image_mime_type=image_mime_type,
+    provider, message = _prepare_action(
+        action_id, content, target_lang, user_prompt, provider_name, image_base64, image_mime_type
     )
-    
     response = await provider.generate(messages=[message], model=model)
     
     # Auto-save interaction to history
     try:
+        preview = (content or user_prompt or ("(Gambar)" if image_base64 else ""))[:200]
         save_interaction(
             action_id=action_id,
-            content_preview=content[:200] if content else "",
+            content_preview=preview,
             response=response.text,
             provider=provider_name or config_manager.settings.active_provider,
             model=model or getattr(provider, 'default_model', 'default'),
@@ -201,15 +224,8 @@ async def execute_action_stream(
     model: Optional[str] = None,
 ) -> AsyncGenerator[str, None]:
     """Execute an AI action and stream the response."""
-    provider = get_provider(provider_name)
-    prompt = resolve_prompt(action_id, content, target_lang, user_prompt)
-    
-    message = AIMessage(
-        role="user",
-        content=prompt,
-        image_base64=image_base64,
-        image_mime_type=image_mime_type,
+    provider, message = _prepare_action(
+        action_id, content, target_lang, user_prompt, provider_name, image_base64, image_mime_type
     )
-    
     async for chunk in provider.generate_stream(messages=[message], model=model):
         yield chunk
