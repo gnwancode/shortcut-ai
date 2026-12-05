@@ -1,52 +1,27 @@
 @echo off
+setlocal
 title shortcutAI
-echo.
-echo  ==============================
-echo   shortcutAI - Starting...
-echo  ==============================
-echo.
+cd /d "%~dp0"
 
-:: Check Python
-python --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [ERROR] Python not found! Please install Python 3.10+
+if exist "target\release\rightclick-ai.exe" (
+    start "" "target\release\rightclick-ai.exe"
+    exit /b 0
+)
+
+where cargo >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] Rust toolchain not found.
+    echo         Install it from https://rustup.rs then run this file again.
+    pause
     exit /b 1
 )
 
-:: Check Node.js
-node --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [ERROR] Node.js not found! Please install Node.js 18+
+echo [Build] First run: compiling the release binary ^(a few minutes^)...
+cargo build --release -p rightclick-ai
+if errorlevel 1 (
+    echo [ERROR] Build failed. See the output above.
+    pause
     exit /b 1
 )
 
-:: Install Python dependencies (first run)
-if not exist "backend\venv" (
-    echo [Setup] Creating Python virtual environment...
-    cd backend
-    python -m venv venv
-    call venv\Scripts\activate
-    pip install -r requirements.txt
-    cd ..
-    echo [Setup] Python dependencies installed!
-) else (
-    call backend\venv\Scripts\activate
-)
-
-:: Install Node dependencies (first run)
-if not exist "electron\node_modules" (
-    echo [Setup] Installing Electron dependencies...
-    cd electron
-    npm install
-    cd ..
-    echo [Setup] Electron dependencies installed!
-)
-
-echo.
-echo [Starting] Electron App...
-cd electron
-npx electron .
-cd ..
-
-echo.
-echo [Stopped] shortcutAI has been closed.
+start "" "target\release\rightclick-ai.exe"

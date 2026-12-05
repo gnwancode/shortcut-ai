@@ -1,128 +1,176 @@
 # ⚡ shortcutAI
 
-> Asisten AI yang terintegrasi langsung ke workflow Windows kamu. Sorot teks, tekan hotkey, dan dapatkan jawaban instan.
+> Asisten AI yang menempel di desktop Windows. Sorot teks, tekan hotkey, pilih aksi — jawaban muncul di widget mengambang, tanpa membuka browser.
 
+![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange)
+![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.2.0-amber)
+![Version](https://img.shields.io/badge/Version-0.3.0-amber)
+
+Versi 0.3.0 adalah penulisan ulang penuh: **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python, tanpa Node saat runtime.
 
 ## ✨ Fitur
 
-### 🤖 Aksi AI
-- 🌐 **Terjemahkan** — Terjemahkan teks ke 14+ bahasa
-- 📖 **Jelaskan** — Penjelasan sederhana seperti ELI5
-- 📝 **Ringkas** — Buat ringkasan instan
-- ✍️ **Perbaiki Tulisan** — Grammar check otomatis
-- 🐛 **Jelaskan Kode** — Pahami kode dalam hitungan detik
-- 🔍 **Review Kode** — Temukan bug dan saran perbaikan
-- 🖼️ **Jelaskan Gambar** — Vision AI untuk gambar
-- 📄 **OCR** — Ekstrak teks dari gambar
-- 💬 **Tanya AI** — Free-form prompt untuk segala hal
-- ⚙️ **Custom Prompts** — Buat aksi AI kustom sendiri
+- 🌐 **Terjemahkan** ke 14 bahasa
+- 📖 **Jelaskan** dengan bahasa sederhana
+- 📝 **Ringkas** teks panjang
+- ✍️ **Perbaiki tulisan** (grammar & tone)
+- 🐛 **Jelaskan kode** dan 🔍 **Review kode**
+- 🖼️ **Jelaskan gambar** + 📄 **OCR**
+- 💬 **Tanya AI** dengan prompt bebas
+- ⚙️ **Custom prompt** dengan template `{content}`, `{target_lang}`, `{user_prompt}`
+- 📜 **Riwayat** lokal dengan pencarian FTS5, export Markdown, dan re-run
+- ⌨️ **Keyboard-first**: `1–9` pilih aksi, `/` fokus input, `Esc` tutup
+- 📋 **Auto-paste** hasil kembali ke aplikasi asal
+- 📌 **Pin window** agar hasil tetap di atas
+- ⚡ **Streaming** dengan tombol stop yang benar-benar membatalkan request
 
-### 🎨 UX
-- ⌨️ **Keyboard Shortcuts** — Tekan `1-9` untuk pilih aksi, `/` untuk fokus input
-- 📋 **Auto-paste** — Otomatis paste hasil AI kembali ke aplikasi sumber
-- 📜 **History** — Semua interaksi AI tersimpan dan bisa dicari ulang
-- 📥 **Export** — Download history sebagai file Markdown
-- 📌 **Pin Window** — Kunci widget hasil agar tetap di atas
-- ⚡ **Streaming** — Lihat jawaban AI muncul kata per kata
+| Popup | Hasil |
+|---|---|
+| ![Popup](docs/screenshots/popup.png) | ![Result](docs/screenshots/result.png) |
 
-### 🔐 Keamanan
-- 🔒 **Auth Token** — Komunikasi backend ↔ frontend diamankan dengan shared secret
-- 🛡️ **Windows Credential Manager** — API key disimpan di OS-native secure storage
-- 🚦 **Rate Limiting** — 30 request/menit per IP
-- 🔑 **Enkripsi** — Fallback ke Fernet encryption bila keyring tidak tersedia
+| Settings — Umum | Settings — Provider |
+|---|---|
+| ![General](docs/screenshots/settings-general.png) | ![Providers](docs/screenshots/settings-providers.png) |
 
-## 🧠 AI Provider
+## 🏗 Arsitektur
 
-| Provider | Tipe | Vision | Retry Logic |
-|---|---|---|---|
-| Ollama | Local (Gratis) | ✅ | ✅ |
-| OpenAI | Cloud (BYOK) | ✅ | ✅ |
-| Google Gemini | Cloud (BYOK) | ✅ | ✅ |
-| Anthropic | Cloud (BYOK) | ✅ | ✅ |
-| OpenRouter | Cloud (BYOK) | ✅ | ✅ |
+```
+crates/core/     Rust murni: config, prompt, deteksi konten, history (SQLite+FTS5),
+                 Credential Manager, dan 5 provider (OpenAI, OpenRouter, Anthropic,
+                 Gemini, Ollama) lewat HTTP + streaming SSE/NDJSON
+src-tauri/       Shell Tauri: tray, global hotkey, window, clipboard,
+                 paste native (SendInput), command IPC
+src/             HTML/CSS/JS vanilla — tanpa bundler, tanpa framework
+```
 
-## 🚀 Quick Start
+Tidak ada listener TCP. Renderer memanggil command Rust lewat IPC Tauri, sehingga
+tidak ada port lokal, token file, CORS, atau endpoint `/docs` yang perlu diamankan.
 
-### Prasyarat
+## 📊 Performa (terukur di mesin pengembangan)
 
-- **Python 3.10+** — [Download](https://python.org)
-- **Node.js 18+** — [Download](https://nodejs.org)
-- **Ollama** (opsional, untuk local AI) — [Download](https://ollama.ai)
+| Metrik | Baseline Python + Electron | Rust + Tauri |
+|---|---|---|
+| Proses aplikasi (Rust) | 121.7 MB (backend Python saja) | **27.8–29 MB** |
+| Runtime WebView2 | Chromium Electron (tidak diukur) | **294–380 MB** (1–2 renderer) |
+| Startup → tray siap | 5.4 s import backend | **0.51 s** (warm) · **0.72 s** (first run) |
+| Hotkey → popup tampil | 369–457 ms (spawn PowerShell) + popup | **12–20 ms** (IPC → window) |
+| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary 6.07 MB** |
+| Paste ke aplikasi lain | PowerShell `AppActivate` + SendKeys (~400 ms) | `SetForegroundWindow` + `SendInput` (~5 ms) |
 
-### Instalasi
+Catatan jujur: total RAM tetap didominasi WebView2 — runtime OS yang sama-sama
+berbasis Chromium seperti Electron. Keunggulan rewrite ada di **startup ±10×
+lebih cepat**, **distribusi ~65× lebih kecil** (6 MB vs ±395 MB dependensi),
+**hilangnya proses Python 122 MB**, dan **hotkey 20–30× lebih responsif**.
+Angka di atas bisa direproduksi dengan `scripts/benchmark.ps1`.
 
-```bash
-git clone https://github.com/lessugarcode/shortcutAI.git
-cd shortcutAI
+## 🚀 Menjalankan
+
+Prasyarat: **Windows 10/11** (WebView2 sudah terpasang), **Rust 1.80+** bila build dari source.
+
+```bat
 start.bat
 ```
 
-`start.bat` akan otomatis:
-1. Membuat Python virtual environment
-2. Menginstall semua dependencies
-3. Menjalankan backend API server
-4. Membuka aplikasi Electron
+`start.bat` memakai `target\release\rightclick-ai.exe` bila sudah ada, atau
+meng-compile release lebih dulu (sekali saja).
 
-### Penggunaan
+Manual:
 
-1. **Sorot teks** di aplikasi mana pun (browser, Notepad, Word, dll)
-2. **Copy** teks yang disorot (`Ctrl+C`)
-3. **Tekan** `Ctrl+Shift+Q` (bisa dikustomisasi di Settings)
-4. **Pilih aksi** dari menu popup (klik atau tekan `1-9`)
-5. **Lihat hasilnya** di widget mengambang
-6. **Copy/Paste** hasil atau biarkan Auto-paste mengembalikannya
-
-### Konfigurasi API Key
-
-Buka **Settings** (klik kanan tray icon → ⚙️ Settings, atau window muncul di first launch).
-Isi API key di tab **Providers** untuk provider yang ingin dipakai.
-
-API key disimpan aman menggunakan **Windows Credential Manager** (atau fallback ke Fernet encryption bila keyring tidak tersedia).
-
-## 📦 Tech Stack
-
-- **Frontend:** Electron + Vanilla JS/CSS (Luxury Dark theme)
-- **Backend:** Python 3.12 + FastAPI + Uvicorn
-- **AI:** Ollama (local), OpenAI, Gemini, Anthropic, OpenRouter (BYOK)
-- **Storage:** SQLite (history), Windows Credential Manager (API keys)
-- **Security:** Auth token middleware, Rate limiting, Keyring encryption
-
-## 📂 Struktur Proyek
-
-```
-rightclickAI/
-├── backend/               # Python FastAPI server
-│   ├── providers/         # AI provider implementations (ollama, openai, gemini, anthropic, openrouter)
-│   ├── routers/           # API endpoints (ai, settings)
-│   ├── services/          # Business logic (actions, history, rate_limiter, context)
-│   ├── utils/             # Security, encryption, retry
-│   ├── tests/             # Unit & integration tests
-│   ├── config.py          # Configuration management
-│   └── main.py            # FastAPI entry point (http://127.0.0.1:8765)
-├── electron/              # Electron desktop app
-│   ├── src/
-│   │   ├── js/            # Frontend logic (api, popup, result, settings)
-│   │   ├── pages/         # HTML pages (popup, result, settings)
-│   │   └── styles/        # CSS design system (main.css)
-│   ├── main.js            # Electron main process (tray, hotkey, clipboard)
-│   └── preload.js         # Context bridge
-└── start.bat              # One-click launcher
+```bash
+cargo run --release -p rightclick-ai
 ```
 
-### 🔧 Environment Variables
+Development (debug + console log):
 
-| Variable | Deskripsi | Default |
-|---|---|---|
-| `RIGHTCLICK_AI_DATA` | Folder data (config, history, auth_token) | `~/.rightclick-ai` |
-| `RIGHTCLICK_AI_DEV` | `1` untuk enable uvicorn reload (dev) | `0` |
+```bat
+dev.bat
+```
 
-API docs interaktif (butuh token): `http://127.0.0.1:8765/docs` — kirim header `X-Auth-Token` dari file `auth_token`.
-Hotkey default: `Ctrl+Shift+Q` (`CommandOrControl+Shift+Q` di config).
-Prasyarat: **Python 3.10+** dan **Node.js 18+**; Tech Stack tidak mengikat versi minor.
+## 📦 Build installer
+
+```bash
+npx --yes @tauri-apps/cli@2 build
+```
+
+Hasil:
+
+```
+target/release/bundle/nsis/shortcutAI_0.3.0_x64-setup.exe   (2.32 MB)
+target/release/bundle/msi/shortcutAI_0.3.0_x64_en-US.msi    (3.90 MB)
+```
+
+## 🔐 Keamanan
+
+- **Tidak ada server HTTP.** Seluruh komunikasi UI ↔ core lewat IPC Tauri.
+- **CSP ketat** (`default-src 'self'`, tanpa remote script) dan capability minimal.
+- **Link dari output AI divalidasi**: hanya `http`, `https`, `mailto`; dibuka lewat
+  shell OS, bukan child webview. `javascript:`, `file:`, dan `data:` ditolak.
+- **API key** disimpan di **Windows Credential Manager** (dilindungi DPAPI) dan
+  tidak pernah ditulis ke `config.json`.
+- **History** tersimpan lokal di SQLite (`~/.rightclick-ai/history.db`). Catatan:
+  isi riwayat tidak dienkripsi — gunakan "Hapus semua" bila perlu.
+- Render Markdown meng-escape HTML lebih dulu dan memakai `textContent` untuk
+  data dari prompt, sehingga prompt yang diimpor tidak bisa menyuntik skrip.
+
+## 💾 Data & migrasi
+
+Semua data tetap di `~/.rightclick-ai` (bisa dipindah dengan `RIGHTCLICK_AI_DATA`):
+
+| File | Kompatibilitas |
+|---|---|
+| `config.json` | Bentuk sama dengan versi Python |
+| `custom_prompts.json` | Sama, 9 prompt default identik |
+| `history.db` | Skema sama; migrasi otomatis menambah kolom `content` + index FTS5 |
+| Credential Manager | Membaca target `rightclick-ai` dan `provider@rightclick-ai` (UTF-16LE) |
+| `keys.json` + `.encryption_key` | Fallback Fernet lama didekripsi sekali lalu dipindah ke vault |
+
+Tidak perlu input ulang API key. Bila sebuah key tidak bisa dibaca (mis. vault
+dibersihkan), cukup isi sekali di **Settings → Provider AI**.
+
+## 🧠 Provider
+
+| Provider | Tipe | Vision | Streaming |
+|---|---|---|---|
+| Ollama | Lokal, gratis | ✅ (tergantung model) | ✅ NDJSON |
+| OpenAI | Cloud, BYOK | ✅ | ✅ SSE |
+| Google Gemini | Cloud, BYOK | ✅ | ✅ SSE |
+| Anthropic | Cloud, BYOK | ✅ | ✅ SSE |
+| OpenRouter | Cloud, BYOK | ✅ | ✅ SSE |
+
+## 🧪 Development
+
+```bash
+cargo fmt --all
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Test mencakup 45 kasus: deteksi konten, resolusi prompt, migrasi config/history,
+FTS, escaping wildcard, Fernet legacy (token asli dari Python), Credential Manager
+roundtrip UTF-16, dan parser streaming semua provider (mock HTTP), termasuk
+pembatalan request.
+
+CI: `.github/workflows/ci.yml` (fmt, clippy, test, release build di `windows-latest`).
+
+## 📂 Struktur
+
+```
+crates/core/          library Rust (UI-agnostic)
+src-tauri/            aplikasi Tauri + Win32 glue
+src/                  frontend (pages, js, styles)
+docs/screenshots/     screenshot UI
+AUDIT.md              audit baseline Python/Electron + perbaikannya
+LEGACY.md             catatan implementasi lama
+```
+
+## 🗂 Legacy
+
+`backend/` (FastAPI) dan `electron/` (Electron) dipertahankan sebagai referensi
+dan jalur mundur. Keduanya **tidak dipakai** oleh `start.bat` versi ini.
+Lihat [LEGACY.md](LEGACY.md).
 
 ## 📄 Lisensi
 
-MIT License
+MIT

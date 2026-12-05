@@ -1,0 +1,325 @@
+//! Application facade shared by the Tauri commands.
+
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+use tokio::sync::mpsc::Sender;
+use tokio_util::sync::CancellationToken;
+
+use crate::actions::{ActionInfo, DetectResult, RunOutcome, RunRequest};
+use crate::config::{ConfigStore, CustomPrompt};
+use crate::detect;
+use crate::error::{Error, Result};
+use crate::history::{History, HistoryDetail, HistoryItem};
+use crate::paths::AppPaths;
+use crate::prompts;
+use crate::provider::{ConfiguredProvider, Kind, ProviderStatus};
+use crate::secret;
+
+const STATUS_TTL: Duration = Duration::from_secs(60);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(9);
+
+pub struct App {
+    pub paths: AppPaths,
+    pub config: ConfigStore,
+    pub history: History,
+    http: reqwest::Client,
+    http_local: reqwest::Client,
+    status_cache: Mutex<Option<(Instant, Vec<ProviderStatus>)>>,
+}
+
+impl App {
+    pub fn init(paths: AppPaths) -> Result<Self> {
+        secret::init(paths.data_dir.clone());
+        let config = ConfigStore::load(paths.clone())?;
+
+        let history = match History::open(&paths.history()) {
+            Ok(history) => history,
+            Err(err) => {
+                tracing::warn!(?err, "history database unavailable; using memory");
+                History::in_memory()?
+            }
+        };
+
+        Ok(Self {
+            paths,
+            config,
+            history,
+            http: build_client(false),
+            http_local: build_client(true),
+            status_cache: Mutex::new(None),
+        })
+    }
+
+    // --- Settings / prompts -------------------------------------------------
+
+    pub fn settings_view(&self) -> Value {
+        self.config.settings_view()
+    }
+
+    pub fn update_settings(&self, patch: Value) -> Result<Value> {
+        let view = self.config.update_settings(patch)?;
+        self.invalidate_status_cache();
+        Ok(view)
+    }
+
+    pub fn prompts(&self) -> Vec<CustomPrompt> {
+        self.config.prompts()
+    }
+
+    pub fn save_prompts(&self, prompts: Vec<CustomPrompt>) -> Result<Vec<CustomPrompt>> {
+        self.config.save_custom_prompts(prompts)
+    }
+
+    // --- Detection ----------------------------------------------------------
+
+    pub fn detect(&self, content: &str, has_image: bool) -> DetectResult {
+        let content_type = detect::detect(content, has_image);
+        let actions = self
+            .config
+            .prompts()
+            .into_iter()
+            .filter(|prompt| {
+                prompt
+                    .content_types
+                    .iter()
+                    .any(|kind| kind == content_type.as_str())
+            })
+            .map(|prompt| ActionInfo {
+                has_target_lang: prompts::has_target_lang(&prompt),
+                id: prompt.id,
+                name: prompt.name,
+                icon: prompt.icon,
+                description: prompt.description,
+            })
+            .collect();
+
+        DetectResult {
+            content_type: content_type.as_str().to_string(),
+            available_actions: actions,
+        }
+    }
+
+    // --- Providers ----------------------------------------------------------
+
+    pub fn provider(&self, name: Option<&str>) -> Result<ConfiguredProvider> {
+        let settings = self.config.settings();
+        let name = name.unwrap_or(&settings.active_provider).to_string();
+        let api_key = self.config.api_key(&name);
+        let client = if name == "ollama" {
+            self.http_local.clone()
+        } else {
+            self.http.clone()
+        };
+        ConfiguredProvider::from_settings(&name, &settings, api_key, client)
+    }
+
+    pub fn prompt_for(&self, request: &RunRequest) -> Result<String> {
+        let settings = self.config.settings();
+        prompts::resolve(
+            &self.config.prompts(),
+            &request.action_id,
+            &request.content,
+            request.target_lang.as_deref(),
+            request.user_prompt.as_deref(),
+            &settings.language,
+        )
+    }
+
+    pub async fn complete_action(
+        &self,
+        request: &RunRequest,
+        cancel: &CancellationToken,
+    ) -> Result<RunOutcome> {
+        request.validate()?;
+        let provider = self.provider(request.provider.as_deref())?;
+        self.guard_vision(&provider, request)?;
+        let prompt = self.prompt_for(request)?;
+        let message = request.message(&prompt);
+
+        let completion = provider
+            .complete(&[message], request.model.as_deref(), cancel)
+            .await?;
+        self.record(request, &completion);
+        Ok(RunOutcome::from_completion(request, completion))
+    }
+
+    pub async fn stream_action(
+        &self,
+        request: &RunRequest,
+        tx: Sender<String>,
+        cancel: &CancellationToken,
+    ) -> Result<RunOutcome> {
+        request.validate()?;
+        let provider = self.provider(request.provider.as_deref())?;
+        self.guard_vision(&provider, request)?;
+        let prompt = self.prompt_for(request)?;
+        let message = request.message(&prompt);
+
+        let completion = provider
+            .stream(&[message], request.model.as_deref(), tx, cancel)
+            .await?;
+        self.record(request, &completion);
+        Ok(RunOutcome::from_completion(request, completion))
+    }
+
+    fn guard_vision(&self, provider: &ConfiguredProvider, request: &RunRequest) -> Result<()> {
+        if request.image().is_some() && !provider.supports_vision() {
+            return Err(Error::msg(format!(
+                "Provider '{}' tidak mendukung gambar. Ganti ke provider vision di Settings.",
+                provider.name()
+            )));
+        }
+        Ok(())
+    }
+
+    fn record(&self, request: &RunRequest, completion: &crate::provider::Completion) {
+        let settings = self.config.settings();
+        let provider = request.provider.clone().unwrap_or(settings.active_provider);
+        if let Err(err) = self.history.save(
+            &request.action_id,
+            &request.stored_content(),
+            &completion.text,
+            &provider,
+            &completion.model,
+        ) {
+            tracing::warn!(?err, "failed to save history");
+        }
+    }
+
+    pub async fn provider_statuses(&self, force: bool) -> Vec<ProviderStatus> {
+        if !force {
+            if let Ok(guard) = self.status_cache.lock() {
+                if let Some((timestamp, statuses)) = guard.as_ref() {
+                    if timestamp.elapsed() < STATUS_TTL {
+                        return statuses.clone();
+                    }
+                }
+            }
+        }
+
+        let settings = self.config.settings();
+        let mut jobs = Vec::with_capacity(Kind::ALL.len());
+        for kind in Kind::ALL {
+            let settings = settings.clone();
+            jobs.push(async move { self.status_for(kind, &settings).await });
+        }
+        let statuses = futures_util::future::join_all(jobs).await;
+
+        if let Ok(mut guard) = self.status_cache.lock() {
+            *guard = Some((Instant::now(), statuses.clone()));
+        }
+        statuses
+    }
+
+    async fn status_for(&self, kind: Kind, settings: &crate::config::Settings) -> ProviderStatus {
+        let name = kind.name();
+        let enabled = if kind == Kind::Ollama {
+            settings.ollama.enabled
+        } else {
+            settings
+                .provider(name)
+                .map(|config| config.enabled)
+                .unwrap_or(false)
+        };
+
+        let mut healthy = false;
+        let mut models = Vec::new();
+
+        if enabled {
+            let api_key = self.config.api_key(name);
+            let client = if kind == Kind::Ollama {
+                self.http_local.clone()
+            } else {
+                self.http.clone()
+            };
+            if let Ok(provider) = ConfiguredProvider::from_settings(name, settings, api_key, client)
+            {
+                let probe = async {
+                    if !provider.health().await {
+                        return (false, Vec::new());
+                    }
+                    let models = provider.list_models().await.unwrap_or_default();
+                    (true, models)
+                };
+                if let Ok((ok, list)) = tokio::time::timeout(STATUS_TIMEOUT, probe).await {
+                    healthy = ok;
+                    models = list.into_iter().take(20).collect();
+                }
+            }
+        }
+
+        ProviderStatus {
+            name: name.to_string(),
+            enabled,
+            healthy,
+            models,
+            supports_vision: kind.supports_vision(),
+        }
+    }
+
+    pub fn invalidate_status_cache(&self) {
+        if let Ok(mut guard) = self.status_cache.lock() {
+            *guard = None;
+        }
+    }
+
+    // --- History ------------------------------------------------------------
+
+    pub fn history_list(&self, limit: usize, offset: usize) -> Result<Vec<HistoryItem>> {
+        self.history.list(limit, offset)
+    }
+
+    pub fn history_search(&self, query: &str, limit: usize) -> Result<Vec<HistoryItem>> {
+        self.history.search(query, limit)
+    }
+
+    pub fn history_get(&self, id: i64) -> Result<Option<HistoryDetail>> {
+        self.history.get(id)
+    }
+
+    pub fn history_delete(&self, id: i64) -> Result<bool> {
+        self.history.delete(id)
+    }
+
+    pub fn history_clear(&self) -> Result<usize> {
+        self.history.clear_all()
+    }
+
+    pub fn export_markdown(&self, ids: &[i64]) -> Result<String> {
+        let items = self.history.get_many(ids)?;
+        if items.is_empty() {
+            return Err(Error::msg("No matching history items found"));
+        }
+        let mut out = String::from("# shortcutAI — Exported History\n");
+        for item in items {
+            out.push_str(&format!(
+                "\n## {} — {}/{}\n*{}*\n\n",
+                item.action_id, item.provider, item.model, item.created_at
+            ));
+            if !item.content.is_empty() {
+                out.push_str(&format!("**Input:** {}\n\n", item.content));
+            }
+            if !item.response.is_empty() {
+                out.push_str(&format!("**Response:**\n\n{}\n\n", item.response));
+            }
+            out.push_str("---\n");
+        }
+        Ok(out)
+    }
+}
+
+fn build_client(no_proxy: bool) -> reqwest::Client {
+    let mut builder = reqwest::Client::builder()
+        .user_agent(concat!("shortcutAI/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(20))
+        .read_timeout(Duration::from_secs(120));
+    if no_proxy {
+        builder = builder.no_proxy();
+    }
+    builder.build().unwrap_or_else(|err| {
+        tracing::warn!(?err, "failed to build HTTP client, using default");
+        reqwest::Client::new()
+    })
+}
