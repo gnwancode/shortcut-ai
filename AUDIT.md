@@ -89,7 +89,7 @@ Tanggal: 2026-12-05 · Branch: `rust-rewrite` · Commit baseline: `32f0f66`
 | Hotkey → popup | 369–457 ms (PowerShell) + popup | 12–20 ms (release: 24.6 ms termasuk capture clipboard) |
 | Binary | 103 MB venv + 292 MB node_modules | 6.07 MB |
 | Installer | — | 2.32 MB (NSIS) · 3.90 MB (MSI) |
-| Test | 28 (Python) | 45 (Rust, termasuk wire-level provider + Credential Manager) |
+| Test | 28 (Python) | 47 (Rust, termasuk wire-level provider + Credential Manager) |
 
 Verifikasi end-to-end pada build release: clipboard Windows asli → popup →
 deteksi "Kode" → 3 aksi; streaming Ollama (server tiruan) → render markdown →
