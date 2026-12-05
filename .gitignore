@@ -4,6 +4,10 @@ backend/venv/
 __pycache__/
 *.pyc
 
+# Rust
+target/
+src-tauri/gen/
+
 # Environment
 .env
 .env.local
