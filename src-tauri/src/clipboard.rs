@@ -37,7 +37,7 @@ pub fn capture(app: &AppHandle) -> ClipboardPayload {
             }
             tracing::warn!("clipboard bitmap could not be encoded");
         }
-        Err(error) => tracing::warn!(?error, "clipboard bitmap read failed"),
+        Err(error) => tracing::debug!(?error, "clipboard bitmap read failed"),
     }
 
     match platform::image_file_from_clipboard() {

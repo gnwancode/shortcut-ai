@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // First-run setup card
   document.getElementById('setupOpen').addEventListener('click', () => {
-    window.rightClickAI.openSettings();
+    window.rightClickAI.openSettings('providers');
   });
   document.getElementById('setupLater').addEventListener('click', async () => {
     try {
@@ -464,7 +464,7 @@ function showPopupError(message) {
   const button = document.createElement('button');
   button.className = 'btn btn-ghost';
   button.textContent = 'Buka Pengaturan';
-  button.addEventListener('click', () => window.rightClickAI.openSettings());
+  button.addEventListener('click', () => window.rightClickAI.openSettings('providers'));
   wrap.appendChild(icon);
   wrap.appendChild(text);
   wrap.appendChild(button);

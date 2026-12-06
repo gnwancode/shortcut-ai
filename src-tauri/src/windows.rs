@@ -50,8 +50,8 @@ pub fn create_screen(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window =
         WebviewWindowBuilder::new(app, SCREEN, WebviewUrl::App("pages/screen.html".into()))
             .title("Shortcut AI — Layar")
-            .inner_size(360.0, 540.0)
-            .min_inner_size(320.0, 420.0)
+            .inner_size(360.0, 600.0)
+            .min_inner_size(320.0, 480.0)
             .decorations(false)
             .transparent(true)
             .shadow(false)

@@ -156,6 +156,8 @@ pub struct AppState {
     /// Last screen error/denial, so a capsule that missed the event can still
     /// show why nothing was captured.
     pub screen_notice: Arc<Mutex<Option<serde_json::Value>>>,
+    /// Section requested by the popup/result before the settings window loads.
+    pub settings_section: Arc<Mutex<Option<String>>>,
 }
 
 impl AppState {
@@ -172,6 +174,7 @@ impl AppState {
             screen_action: Arc::new(Mutex::new(None)),
             screen_target: Arc::new(AtomicIsize::new(0)),
             screen_notice: Arc::new(Mutex::new(None)),
+            settings_section: Arc::new(Mutex::new(None)),
         }
     }
 }

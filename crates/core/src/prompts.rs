@@ -163,7 +163,7 @@ pub fn screen_prompts() -> Vec<CustomPrompt> {
         ),
         prompt(
             "screen_next",
-            "Langkah Berikutnya",
+            "Saran Tindakan",
             "➡️",
             "Berdasarkan layar ini, apa langkah berikutnya yang sebaiknya saya lakukan? Berikan langkah konkret. Gunakan bahasa Indonesia.\n\n{content}",
             "Saran langkah selanjutnya",

@@ -128,7 +128,7 @@ lain memakai model vision masing-masing; Ollama tergantung model yang dipasang.
 | Jelaskan Layar | tidak | Ringkasan konteks dan tujuan window |
 | Ringkas Layar | tidak | Poin-poin penting |
 | Cari Masalah | tidak | Error/gejala dan langkah perbaikan |
-| Langkah Berikutnya | tidak | Saran aksi konkret |
+| Saran Tindakan | tidak | Saran aksi konkret |
 | Buat Balasan | tidak | Draf balasan sesuai konteks |
 | Review Tampilan | **ya** | Hierarki visual, kontras, spacing, aksesibilitas |
 | Tanya Layar | opsional | Pertanyaan bebas; pengguna bisa meminta vision |

@@ -477,8 +477,30 @@ pub fn toggle_pin(window: WebviewWindow) {
 }
 
 #[tauri::command]
-pub async fn open_settings(app: AppHandle) {
+pub async fn open_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    section: Option<String>,
+) -> Result<(), String> {
+    if let Some(section) = section.as_deref() {
+        if let Ok(mut slot) = state.settings_section.lock() {
+            *slot = Some(section.to_string());
+        }
+    }
     windows::show_settings(&app);
+    if let Some(section) = section {
+        let _ = app.emit_to(windows::SETTINGS, "settings-section", section);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn get_settings_section(state: State<'_, AppState>) -> Option<String> {
+    state
+        .settings_section
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
 }
 
 #[tauri::command]

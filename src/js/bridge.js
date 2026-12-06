@@ -26,7 +26,8 @@
     closeWindow: () => call('close_window'),
     minimizeWindow: () => call('minimize_window'),
     togglePin: () => call('toggle_pin'),
-    openSettings: () => call('open_settings'),
+    openSettings: (section) => call('open_settings', { section: section ?? null }),
+    getSettingsSection: () => call('get_settings_section'),
   openDataDir: () => call('open_data_dir'),
 
     // Clipboard
@@ -84,6 +85,9 @@
     },
     onSettingsChanged: (callback) => {
       listen('settings-changed', () => callback());
+    },
+    onSettingsSection: (callback) => {
+      listen('settings-section', (event) => callback(event.payload));
     },
     onScreenLoading: (callback) => {
       listen('screen-loading', (event) => callback(event.payload));

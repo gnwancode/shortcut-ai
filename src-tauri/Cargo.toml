@@ -30,7 +30,7 @@ tracing-appender = "0.2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tauri-plugin-dialog = "2"
 base64 = "0.23.1"
-rightclick-context = { version = "0.5.0", path = "../crates/context" }
+rightclick-context = { version = "0.5.1", path = "../crates/context" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [

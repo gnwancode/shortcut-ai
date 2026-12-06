@@ -8,6 +8,21 @@ let startTime = 0;
 let streamController = null;
 let autoPasteEnabled = false;
 let lastActionData = null;
+let newContentBtn = null;
+
+function isNearBottom() {
+  const el = document.getElementById('resultContent');
+  if (!el) return true;
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+}
+
+function showNewContent() {
+  if (newContentBtn) newContentBtn.style.display = 'inline-flex';
+}
+
+function hideNewContent() {
+  if (newContentBtn) newContentBtn.style.display = 'none';
+}
 
 const ACTION_META = {
   translate: { icon: '🌐', name: 'Terjemahkan' },
@@ -72,6 +87,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('copyBtn').addEventListener('click', copyResult);
   document.getElementById('exportBtn').addEventListener('click', exportResult);
 
+  newContentBtn = document.getElementById('newContentBtn');
+  newContentBtn?.addEventListener('click', () => {
+    const el = document.getElementById('resultContent');
+    el.scrollTop = el.scrollHeight;
+    hideNewContent();
+  });
+  document.getElementById('resultContent').addEventListener('scroll', () => {
+    if (isNearBottom()) hideNewContent();
+  });
+
   // Open links through the OS browser (never a child webview) and only for
   // http(s) / mailto URLs.
   document.getElementById('resultContent').addEventListener('click', (event) => {
@@ -113,6 +138,7 @@ function startStreaming(actionData) {
   const resultFooter = document.getElementById('resultFooter');
   const resultActionIcon = document.getElementById('resultActionIcon');
   const resultActionName = document.getElementById('resultActionName');
+  hideNewContent();
 
   // Set header. Screen actions carry their own label (app · window title).
   const meta = actionData.screen
@@ -228,6 +254,7 @@ function scheduleRender() {
 
 function renderMarkdown(text, isStreaming) {
   const resultContent = document.getElementById('resultContent');
+  const stick = isNearBottom();
 
   let streamText = text;
   // If streaming and there is an unclosed code block, temporarily close it for live preview
@@ -401,8 +428,12 @@ function renderMarkdown(text, isStreaming) {
     });
   });
 
-  // Auto-scroll to bottom
-  resultContent.scrollTop = resultContent.scrollHeight;
+  if (stick) {
+    resultContent.scrollTop = resultContent.scrollHeight;
+    hideNewContent();
+  } else {
+    showNewContent();
+  }
 }
 
 // --- Syntax Highlighting ---
@@ -530,6 +561,7 @@ async function exportResult() {
 
 // --- Show Error ---
 function showError(message) {
+  hideNewContent();
   const resultContent = document.getElementById('resultContent');
   const hasRetry = !!lastActionData;
 
@@ -545,7 +577,7 @@ function showError(message) {
       </div>
     </div>
   `;
-  document.getElementById('errOpenSettings')?.addEventListener('click', () => window.rightClickAI.openSettings());
+  document.getElementById('errOpenSettings')?.addEventListener('click', () => window.rightClickAI.openSettings('providers'));
   document.getElementById('errClose')?.addEventListener('click', () => window.rightClickAI.closeWindow());
   document.getElementById('retryBtn')?.addEventListener('click', () => {
     if (lastActionData) startStreaming(lastActionData);

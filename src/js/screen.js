@@ -60,7 +60,7 @@ function bindControls() {
   document.getElementById('screenClose').addEventListener('click', close);
   document.getElementById('screenRetry').addEventListener('click', retry);
   document.getElementById('screenDeniedSettings').addEventListener('click', () => {
-    window.rightClickAI.openSettings();
+    window.rightClickAI.openSettings('screen');
     close();
   });
   document.getElementById('screenDenyApp').addEventListener('click', denyApp);

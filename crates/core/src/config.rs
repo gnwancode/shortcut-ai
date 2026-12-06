@@ -545,6 +545,10 @@ fn load_prompts(paths: &AppPaths) -> Vec<CustomPrompt> {
                             prompt.description = description.to_string();
                             changed = true;
                         }
+                        if prompt.id == "screen_next" && prompt.name == "Langkah Berikutnya" {
+                            prompt.name = "Saran Tindakan".to_string();
+                            changed = true;
+                        }
                     }
                     if changed {
                         let _ = atomic_write_json(&path, &prompts);
@@ -692,6 +696,14 @@ mod tests {
                 content_types: vec!["text".to_string()],
                 ..CustomPrompt::default()
             },
+            CustomPrompt {
+                id: "screen_next".to_string(),
+                name: "Langkah Berikutnya".to_string(),
+                description: "Saran langkah selanjutnya".to_string(),
+                prompt_template: "{content}".to_string(),
+                content_types: vec!["text".to_string()],
+                ..CustomPrompt::default()
+            },
         ];
         atomic_write_json(&paths.prompts(), &prompts).unwrap();
 
@@ -706,6 +718,11 @@ mod tests {
             "Perbaiki tata bahasa dan buat lebih profesional"
         );
         assert_eq!(ask.description, "Deskripsi milik saya");
+        let next = loaded
+            .iter()
+            .find(|prompt| prompt.id == "screen_next")
+            .unwrap();
+        assert_eq!(next.name, "Saran Tindakan");
         assert!(loaded.iter().any(|prompt| prompt.id == "screen_explain"));
         let _ = std::fs::remove_dir_all(dir);
     }
