@@ -6,9 +6,9 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.5.1-amber)
+![Version](https://img.shields.io/badge/Version-0.6.0-amber)
 
-Version 0.5.1 polishes the **Shortcut AI** brand, adds provider onboarding, clearer connection states, and consistent UI copy. The 0.5.1 patch fixes the capsule layout, result scrolling, and provider deep-links. The foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
+Version 0.6.0 adds **follow-up in the result window**, configurable **history retention**, and the **Shortcut AI** brand polish. The foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
 
 ## Features
 
@@ -30,8 +30,10 @@ Version 0.5.1 polishes the **Shortcut AI** brand, adds provider onboarding, clea
 
 - Keyboard-first: `1–9`, `/`, `Esc`
 - First-run provider onboarding + **Test connection**
+- **Follow-up + Regenerate** in the result window
 - Auto-paste back into the source app
 - Local history with FTS5 search, Markdown export, re-run
+- **History retention** 7/30/90 days or forever, plus clear previews
 - Streaming answers with real cancellation, pin, tray, single instance
 
 ## Architecture
@@ -65,7 +67,7 @@ Capture uses `BitBlt` (reliable for Chromium/GPU) with a `PrintWindow` fallback;
 | Startup → tray ready | 5.4 s backend import | **0.51 s** warm · **0.72 s** first run |
 | Hotkey → popup | 369–457 ms (PowerShell spawn) | **12–20 ms** |
 | Runtime deps | 103 MB venv + 292 MB node_modules | **~6.6 MB binary** |
-| Installer | — | **~2.45 MB** (NSIS) · **~3.31 MB** (MSI) |
+| Installer | — | **~2.46 MB** (NSIS) · **~3.33 MB** (MSI) |
 
 ### Context Capsule (release)
 
@@ -101,7 +103,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_0.5.1_x64-setup.exe` and `.../msi/Shortcut AI_0.5.1_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_0.6.0_x64-setup.exe` and `.../msi/Shortcut AI_0.6.0_x64_en-US.msi`.
 
 ## Security
 
@@ -127,7 +129,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**67 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**68 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 

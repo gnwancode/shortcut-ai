@@ -842,6 +842,36 @@ input[type="checkbox"]:checked::before {
   background: var(--accent-hover);
 }
 
+.result-followup {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.followup-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.followup-send {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11px;
+  flex: 0 0 auto;
+}
+
+.result-shell.has-followup .new-content-btn {
+  bottom: 96px;
+}
+
 .result-body h1,
 .result-body h2,
 .result-body h3,

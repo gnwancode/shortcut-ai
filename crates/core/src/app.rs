@@ -7,7 +7,9 @@ use serde_json::Value;
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
-use crate::actions::{ActionInfo, DetectResult, RunOutcome, RunRequest, SCREEN_SYSTEM_PROMPT};
+use crate::actions::{
+    ActionInfo, DetectResult, FollowUpTurn, RunOutcome, RunRequest, SCREEN_SYSTEM_PROMPT,
+};
 use crate::config::{ConfigStore, CustomPrompt};
 use crate::detect;
 use crate::error::{Error, Result};
@@ -19,6 +21,7 @@ use crate::secret;
 
 const STATUS_TTL: Duration = Duration::from_secs(60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(9);
+const MAX_FOLLOW_UP_ANSWER_CHARS: usize = 40_000;
 
 #[derive(Debug, Clone, Default)]
 pub struct RunExtras {
@@ -50,6 +53,12 @@ impl App {
         if let Ok(cleaned) = history.cleanup_thumbs() {
             if cleaned > 0 {
                 tracing::info!(cleaned, "expired screen thumbnails removed");
+            }
+        }
+        let retention = config.settings().history_retention_days;
+        if let Ok(cleaned) = history.cleanup_older_than(retention) {
+            if cleaned > 0 {
+                tracing::info!(cleaned, retention, "old history rows removed");
             }
         }
 
@@ -201,6 +210,142 @@ impl App {
         Ok(RunOutcome::from_completion(request, completion))
     }
 
+    fn follow_up_messages(
+        &self,
+        request: &RunRequest,
+        prompt: &str,
+        initial_answer: &str,
+        turns: &[FollowUpTurn],
+        follow_up: &str,
+    ) -> Vec<Message> {
+        let mut messages = self.messages_for(request, prompt);
+        messages.push(Message {
+            role: "assistant".to_string(),
+            content: crate::util::truncate_chars(initial_answer, MAX_FOLLOW_UP_ANSWER_CHARS),
+            image: None,
+        });
+        for turn in turns {
+            messages.push(Message {
+                role: "user".to_string(),
+                content: crate::util::truncate_chars(
+                    &turn.question,
+                    crate::actions::MAX_CONTENT_CHARS,
+                ),
+                image: None,
+            });
+            messages.push(Message {
+                role: "assistant".to_string(),
+                content: crate::util::truncate_chars(&turn.answer, MAX_FOLLOW_UP_ANSWER_CHARS),
+                image: None,
+            });
+        }
+        messages.push(Message {
+            role: "user".to_string(),
+            content: follow_up.to_string(),
+            image: None,
+        });
+        messages
+    }
+
+    fn validate_follow_up(follow_up: &str) -> Result<()> {
+        let trimmed = follow_up.trim();
+        if trimmed.is_empty() {
+            return Err(Error::msg("Pertanyaan lanjutan tidak boleh kosong"));
+        }
+        if trimmed.chars().count() > crate::actions::MAX_CONTENT_CHARS {
+            return Err(Error::msg(format!(
+                "Pertanyaan lanjutan terlalu panjang (maks {} karakter)",
+                crate::actions::MAX_CONTENT_CHARS
+            )));
+        }
+        Ok(())
+    }
+
+    pub async fn complete_follow_up(
+        &self,
+        request: &RunRequest,
+        initial_answer: &str,
+        turns: &[FollowUpTurn],
+        follow_up: &str,
+        cancel: &CancellationToken,
+        extras: &RunExtras,
+    ) -> Result<RunOutcome> {
+        request.validate()?;
+        Self::validate_follow_up(follow_up)?;
+        let provider = self.provider(request.provider.as_deref())?;
+        self.guard_vision(&provider, request)?;
+        let prompt = self.prompt_for(request)?;
+        let messages = self.follow_up_messages(request, &prompt, initial_answer, turns, follow_up);
+
+        let completion = provider
+            .complete(&messages, request.model.as_deref(), cancel)
+            .await?;
+        self.record_follow_up(request, &completion, follow_up, extras);
+        Ok(RunOutcome::from_completion(request, completion))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn stream_follow_up(
+        &self,
+        request: &RunRequest,
+        initial_answer: &str,
+        turns: &[FollowUpTurn],
+        follow_up: &str,
+        tx: Sender<String>,
+        cancel: &CancellationToken,
+        extras: &RunExtras,
+    ) -> Result<RunOutcome> {
+        request.validate()?;
+        Self::validate_follow_up(follow_up)?;
+        let provider = self.provider(request.provider.as_deref())?;
+        self.guard_vision(&provider, request)?;
+        let prompt = self.prompt_for(request)?;
+        let messages = self.follow_up_messages(request, &prompt, initial_answer, turns, follow_up);
+
+        let completion = provider
+            .stream(&messages, request.model.as_deref(), tx, cancel)
+            .await?;
+        self.record_follow_up(request, &completion, follow_up, extras);
+        Ok(RunOutcome::from_completion(request, completion))
+    }
+
+    fn record_follow_up(
+        &self,
+        request: &RunRequest,
+        completion: &crate::provider::Completion,
+        follow_up: &str,
+        extras: &RunExtras,
+    ) {
+        let settings = self.config.settings();
+        let provider = request
+            .provider
+            .clone()
+            .unwrap_or_else(|| settings.active_provider.clone());
+        let screen = request.screen.as_ref();
+        let meta = screen.map(|screen| crate::history::HistoryMeta {
+            source: "screen",
+            app: &screen.app,
+            title: &screen.title,
+            url: screen.url.as_deref(),
+            thumb: extras.thumb_jpeg.as_deref(),
+        });
+        let content = format!(
+            "Pertanyaan lanjutan: {follow_up}\n\n{}",
+            request.prompt_content()
+        );
+
+        if let Err(err) = self.history.save_with_meta(
+            "follow_up",
+            &content,
+            &completion.text,
+            &provider,
+            &completion.model,
+            meta.as_ref(),
+        ) {
+            tracing::warn!(?err, "failed to save follow-up history");
+        }
+    }
+
     fn guard_vision(&self, provider: &ConfiguredProvider, request: &RunRequest) -> Result<()> {
         if request.image().is_some() && !provider.supports_vision() {
             return Err(Error::msg(format!(
@@ -322,6 +467,12 @@ impl App {
         if let Ok(mut guard) = self.status_cache.lock() {
             *guard = None;
         }
+    }
+
+    /// Apply the configured history retention (0 = forever).
+    pub fn cleanup_history(&self) -> Result<usize> {
+        let days = self.config.settings().history_retention_days;
+        self.history.cleanup_older_than(days)
     }
 
     // --- History ------------------------------------------------------------

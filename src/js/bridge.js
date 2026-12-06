@@ -28,7 +28,8 @@
     togglePin: () => call('toggle_pin'),
     openSettings: (section) => call('open_settings', { section: section ?? null }),
     getSettingsSection: () => call('get_settings_section'),
-  openDataDir: () => call('open_data_dir'),
+    openDataDir: () => call('open_data_dir'),
+    clearScreenThumbs: () => call('clear_screen_thumbs'),
 
     // Clipboard
     copyToClipboard: (text) => call('copy_text', { text: String(text ?? '') }),
@@ -56,7 +57,7 @@
     openScreen: () => call('open_screen'),
     getScreenContext: () => call('get_screen_context'),
     getScreenActions: () => call('get_screen_actions'),
-  getScreenNotice: () => call('get_screen_notice'),
+    getScreenNotice: () => call('get_screen_notice'),
     getScreenActionPayload: () => call('get_screen_action_payload'),
     executeScreenAction: (opts) =>
       call('execute_screen_action', {
@@ -67,7 +68,7 @@
       }),
     denyScreenApp: (app) => call('deny_screen_app', { appName: String(app ?? '') }),
     closeScreen: () => call('close_screen'),
-  retryScreen: () => call('retry_screen'),
+    retryScreen: () => call('retry_screen'),
 
     // Payload fallbacks (the event may fire before the listener is attached)
     getClipboardPayload: () => call('get_clipboard_payload'),

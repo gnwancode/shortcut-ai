@@ -308,6 +308,31 @@
           <h2 class="section-title">Riwayat</h2>
           <p class="section-desc">Semua interaksi tersimpan lokal dan bisa dicari.</p>
 
+          <div class="form-group">
+            <label class="form-label" for="historyRetention">Simpan riwayat</label>
+            <select id="historyRetention" class="select">
+              <option value="0">Selamanya</option>
+              <option value="7">7 hari</option>
+              <option value="30">30 hari</option>
+              <option value="90">90 hari</option>
+            </select>
+            <span class="form-hint">Interaksi yang lebih lama dihapus otomatis.</span>
+          </div>
+
+          <div class="form-group">
+            <label class="toggle">
+              <input type="checkbox" id="clearHistoryOnExit" />
+              <span class="toggle-slider"></span>
+              <span>Hapus riwayat saat keluar</span>
+            </label>
+            <span class="form-hint">Berlaku saat keluar lewat menu tray.</span>
+          </div>
+
+          <div class="history-toolbar">
+            <button id="clearThumbsBtn" class="btn btn-ghost">Hapus pratinjau layar</button>
+            <span class="form-hint">Teks riwayat tetap tersimpan.</span>
+          </div>
+
           <div class="history-toolbar">
             <input id="historySearch" class="input" placeholder="Cari riwayat…" autocomplete="off" />
             <button id="historySearchBtn" class="btn btn-ghost">Cari</button>
@@ -340,7 +365,7 @@
             <img class="about-logo" src="../mark.svg" alt="" aria-hidden="true" />
             <div>
               <div class="about-name">Shortcut <span class="brand-ai">AI</span></div>
-              <div class="about-version">Versi 0.5.1 · Rust + Tauri · Lisensi MIT</div>
+              <div class="about-version">Versi 0.6.0 · Rust + Tauri · Lisensi MIT</div>
               <div class="about-desc">
                 Sorot teks, tekan <span id="aboutHotkey">Ctrl+Shift+Q</span>, atau baca layar dengan
                 <span id="aboutScreenHotkey">Ctrl+Shift+S</span>. Riwayat dan pengaturan tersimpan

@@ -31,6 +31,7 @@ const ACTION_META = {
   screen_reply: { icon: '\u{1F4AC}', name: 'Buat Balasan' },
   screen_ui_review: { icon: '\u{1F3A8}', name: 'Review Tampilan' },
   screen_ask: { icon: '\u2753', name: 'Tanya Layar' },
+  follow_up: { icon: '\u{1F4AC}', name: 'Tindak Lanjut' },
 };
 
 // --- Init ---
@@ -137,6 +138,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     showToast('Daftar aplikasi yang tidak dibaca disimpan');
   });
 
+  document.getElementById('historyRetention')?.addEventListener('change', async (e) => {
+    const days = parseInt(e.target.value, 10) || 0;
+    await updateSettings({ history_retention_days: days });
+    showToast(days === 0 ? 'Riwayat disimpan selamanya' : `Riwayat disimpan ${days} hari`);
+  });
+
+  document.getElementById('clearHistoryOnExit')?.addEventListener('change', async (e) => {
+    await updateSettings({ clear_history_on_exit: e.target.checked });
+    showToast('Hapus riwayat saat keluar ' + (e.target.checked ? 'aktif' : 'nonaktif'));
+  });
+
+  document.getElementById('clearThumbsBtn')?.addEventListener('click', async () => {
+    if (!confirm('Hapus semua pratinjau layar? Teks riwayat tetap tersimpan.')) return;
+    try {
+      const count = await window.rightClickAI.clearScreenThumbs();
+      showToast(`${count} pratinjau layar dihapus`);
+      if (document.getElementById('section-history').classList.contains('active')) {
+        loadHistory(true);
+      }
+    } catch (err) {
+      showToast(err.message || 'Gagal menghapus pratinjau', 'error');
+    }
+  });
+
   // Hotkey inputs
   setupHotkeyInput('hotkeyInput', 'hotkey', 'CommandOrControl+Shift+Q');
   setupHotkeyInput('screenHotkeyInput', 'screen_hotkey', 'CommandOrControl+Shift+S');
@@ -205,6 +230,11 @@ async function loadSettings() {
     if (redact) redact.checked = currentSettings.redact_sensitive !== false;
     const denylist = document.getElementById('screenDenylist');
     if (denylist) denylist.value = (currentSettings.screen_denylist || []).join('\n');
+
+    const retention = document.getElementById('historyRetention');
+    if (retention) retention.value = String(currentSettings.history_retention_days ?? 0);
+    const clearOnExit = document.getElementById('clearHistoryOnExit');
+    if (clearOnExit) clearOnExit.checked = !!currentSettings.clear_history_on_exit;
 
     // Provider-specific configs
     if (currentSettings.ollama) {
@@ -899,6 +929,10 @@ async function viewHistoryItem(id) {
     `;
 
     document.body.appendChild(modal);
+
+    if (item.action_id === 'follow_up') {
+      modal.querySelector('#hmRerun').style.display = 'none';
+    }
 
     const close = () => modal.remove();
     modal.querySelector('.history-modal-close').addEventListener('click', close);

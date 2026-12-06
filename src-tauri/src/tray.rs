@@ -34,7 +34,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "screen" => crate::screen::open(app),
             "settings" => windows::show_settings(app),
-            "quit" => app.exit(0),
+            "quit" => crate::shutdown(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

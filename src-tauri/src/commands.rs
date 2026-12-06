@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
-use rightclick_core::actions::{DetectResult, RunOutcome, RunRequest};
+use rightclick_core::actions::{DetectResult, FollowUpTurn, RunOutcome, RunRequest};
 use rightclick_core::config::CustomPrompt;
 use rightclick_core::history::{HistoryDetail, HistoryItem};
 use rightclick_core::provider::ProviderStatus;
@@ -288,6 +288,126 @@ async fn run_request(
     }
 }
 
+// --- Follow-up --------------------------------------------------------------
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn run_follow_up(
+    state: State<'_, AppState>,
+    request: RunRequest,
+    initial_answer: String,
+    turns: Vec<FollowUpTurn>,
+    user_prompt: String,
+    request_id: String,
+    stream: bool,
+    on_event: Channel<StreamEvent>,
+) -> Result<RunOutcome, String> {
+    let core = state.core.clone();
+    let cancellations = state.cancellations.clone();
+    run_follow_up_request(
+        core,
+        cancellations,
+        request,
+        initial_answer,
+        turns,
+        user_prompt,
+        request_id,
+        stream,
+        on_event,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_follow_up_request(
+    core: Arc<CoreApp>,
+    cancellations: Arc<Mutex<HashMap<String, CancellationToken>>>,
+    request: RunRequest,
+    initial_answer: String,
+    turns: Vec<FollowUpTurn>,
+    user_prompt: String,
+    request_id: String,
+    stream: bool,
+    on_event: Channel<StreamEvent>,
+) -> Result<RunOutcome, String> {
+    let cancel = CancellationToken::new();
+    if let Ok(mut map) = cancellations.lock() {
+        map.insert(request_id.clone(), cancel.clone());
+    }
+
+    let extras = RunExtras::default();
+    let outcome = if stream {
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(128);
+        let task_core = core.clone();
+        let task_request = request.clone();
+        let task_initial = initial_answer.clone();
+        let task_turns = turns.clone();
+        let task_prompt = user_prompt.clone();
+        let task_cancel = cancel.clone();
+        let task_extras = extras.clone();
+        let task = tauri::async_runtime::spawn(async move {
+            task_core
+                .stream_follow_up(
+                    &task_request,
+                    &task_initial,
+                    &task_turns,
+                    &task_prompt,
+                    tx,
+                    &task_cancel,
+                    &task_extras,
+                )
+                .await
+        });
+
+        while let Some(chunk) = rx.recv().await {
+            if on_event.send(StreamEvent::Chunk { text: chunk }).is_err() {
+                cancel.cancel();
+                break;
+            }
+        }
+
+        match task.await {
+            Ok(result) => result,
+            Err(err) => Err(rightclick_core::Error::msg(format!("task failed: {err}"))),
+        }
+    } else {
+        core.complete_follow_up(
+            &request,
+            &initial_answer,
+            &turns,
+            &user_prompt,
+            &cancel,
+            &extras,
+        )
+        .await
+    };
+
+    if let Ok(mut map) = cancellations.lock() {
+        map.remove(&request_id);
+    }
+
+    match outcome {
+        Ok(done) => {
+            let _ = on_event.send(StreamEvent::Done {
+                text: done.text.clone(),
+                provider: done.provider.clone(),
+                model: done.model.clone(),
+            });
+            Ok(done)
+        }
+        Err(err) => {
+            if cancel.is_cancelled() {
+                return Err("cancelled".to_string());
+            }
+            let message = err.to_string();
+            let _ = on_event.send(StreamEvent::Error {
+                message: message.clone(),
+            });
+            Err(message)
+        }
+    }
+}
+
 // --- Context Capsule --------------------------------------------------------
 
 #[tauri::command]
@@ -377,6 +497,42 @@ pub async fn run_screen_action(
         stream,
         on_event,
         extras,
+    )
+    .await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn run_screen_follow_up(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    session_id: String,
+    action_id: String,
+    original_user_prompt: Option<String>,
+    initial_answer: String,
+    turns: Vec<FollowUpTurn>,
+    user_prompt: String,
+    provider: Option<String>,
+    model: Option<String>,
+    request_id: String,
+    stream: bool,
+    on_event: Channel<StreamEvent>,
+) -> Result<RunOutcome, String> {
+    let mut plan = screen::prepare_run(&app, &session_id, &action_id, original_user_prompt, false)?;
+    plan.request.provider = provider;
+    plan.request.model = model;
+    let core = state.core.clone();
+    let cancellations = state.cancellations.clone();
+    run_follow_up_request(
+        core,
+        cancellations,
+        plan.request,
+        initial_answer,
+        turns,
+        user_prompt,
+        request_id,
+        stream,
+        on_event,
     )
     .await
 }
@@ -506,6 +662,15 @@ pub fn get_settings_section(state: State<'_, AppState>) -> Option<String> {
 #[tauri::command]
 pub fn open_data_dir(state: State<'_, AppState>) -> bool {
     crate::platform::open_folder(&state.core.paths.data_dir)
+}
+
+#[tauri::command]
+pub fn clear_screen_thumbs(state: State<'_, AppState>) -> Result<usize, String> {
+    state
+        .core
+        .history
+        .clear_thumbs()
+        .map_err(|err| err.to_string())
 }
 
 // --- History ----------------------------------------------------------------

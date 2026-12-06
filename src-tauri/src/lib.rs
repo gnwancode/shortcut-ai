@@ -70,6 +70,15 @@ pub fn register_hotkeys(
     ok
 }
 
+pub fn shutdown(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        if state.core.config.settings().clear_history_on_exit {
+            let _ = state.core.history.clear_all();
+        }
+    }
+    app.exit(0);
+}
+
 pub fn run() {
     let started = std::time::Instant::now();
     let paths = rightclick_core::paths::AppPaths::resolve().expect("data directory");
@@ -122,6 +131,7 @@ pub fn run() {
             commands::execute_action,
             commands::toggle_popup,
             commands::run_action,
+            commands::run_follow_up,
             commands::cancel_action,
             commands::open_screen,
             commands::retry_screen,
@@ -131,6 +141,7 @@ pub fn run() {
             commands::get_screen_action_payload,
             commands::execute_screen_action,
             commands::run_screen_action,
+            commands::run_screen_follow_up,
             commands::deny_screen_app,
             commands::close_screen,
             commands::copy_text,
@@ -143,6 +154,7 @@ pub fn run() {
             commands::open_settings,
             commands::get_settings_section,
             commands::open_data_dir,
+            commands::clear_screen_thumbs,
             commands::get_history,
             commands::search_history,
             commands::get_history_item,
@@ -179,6 +191,11 @@ pub fn run() {
                     if let Ok(count) = cleanup_core.history.cleanup_thumbs() {
                         if count > 0 {
                             tracing::info!(count, "expired screen thumbnails removed");
+                        }
+                    }
+                    if let Ok(count) = cleanup_core.cleanup_history() {
+                        if count > 0 {
+                            tracing::info!(count, "old history rows removed");
                         }
                     }
                 }
