@@ -9,6 +9,12 @@ let streamController = null;
 let autoPasteEnabled = false;
 let lastActionData = null;
 let newContentBtn = null;
+let initialAnswer = '';
+let followUpTurns = [];
+let lastDoneMeta = null;
+let followUpController = null;
+let followUpQuestion = '';
+let turnAnswer = '';
 
 function isNearBottom() {
   const el = document.getElementById('resultContent');
@@ -97,6 +103,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isNearBottom()) hideNewContent();
   });
 
+  const followUpInput = document.getElementById('followUpInput');
+  document.getElementById('followUpSend')?.addEventListener('click', sendFollowUp);
+  followUpInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      sendFollowUp();
+    }
+  });
+
   // Open links through the OS browser (never a child webview) and only for
   // http(s) / mailto URLs.
   document.getElementById('resultContent').addEventListener('click', (event) => {
@@ -107,6 +122,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (url) window.rightClickAI.openExternal(url);
   });
   document.getElementById('stopBtn')?.addEventListener('click', () => {
+    if (followUpController) {
+      stopFollowUp();
+      return;
+    }
     if (streamController) {
       streamController.abort();
       showError('Dibatalkan. Klik Coba lagi untuk mengulang.');
@@ -152,6 +171,14 @@ function startStreaming(actionData) {
 
   // Reset
   fullText = '';
+  initialAnswer = '';
+  followUpTurns = [];
+  lastDoneMeta = null;
+  followUpController = null;
+  followUpQuestion = '';
+  turnAnswer = '';
+  hideFollowUpRow();
+  setFollowUpBusy(false);
   startTime = Date.now();
   resultContent.innerHTML = '<span class="typing-cursor"></span>';
   resultFooter.style.display = 'none';
@@ -175,7 +202,7 @@ function startStreaming(actionData) {
     scheduleRender();
   };
 
-  const onDone = () => {
+  const onDone = (event) => {
     const stopBtn = document.getElementById('stopBtn');
     if (stopBtn) stopBtn.style.display = 'none';
     const copyBtn = document.getElementById('copyBtn');
@@ -184,6 +211,9 @@ function startStreaming(actionData) {
     if (exportBtn) exportBtn.style.display = 'inline-flex';
     renderMarkdown(fullText, false);
     showFooter();
+    initialAnswer = fullText;
+    lastDoneMeta = event || null;
+    showFollowUpRow();
     // Auto-paste if enabled. The text is copied first, then Ctrl+V is sent to
     // the window that was focused before the popup opened.
     if (autoPasteEnabled && fullText.trim()) {
@@ -196,6 +226,7 @@ function startStreaming(actionData) {
   const onError = (error) => {
     const stopBtn = document.getElementById('stopBtn');
     if (stopBtn) stopBtn.style.display = 'none';
+    hideFollowUpRow();
     showError(error.message);
   };
 
@@ -218,6 +249,123 @@ function startStreaming(actionData) {
       onError
     );
   }
+}
+
+// --- Follow-up --------------------------------------------------------------
+
+function showFollowUpRow() {
+  const row = document.getElementById('followUpRow');
+  if (row) row.style.display = 'flex';
+  document.querySelector('.result-shell')?.classList.add('has-followup');
+}
+
+function hideFollowUpRow() {
+  const row = document.getElementById('followUpRow');
+  if (row) row.style.display = 'none';
+  document.querySelector('.result-shell')?.classList.remove('has-followup');
+}
+
+function setFollowUpBusy(busy) {
+  const input = document.getElementById('followUpInput');
+  const send = document.getElementById('followUpSend');
+  if (input) input.disabled = busy;
+  if (send) {
+    send.disabled = busy;
+    send.textContent = busy ? 'Mengirim…' : 'Kirim';
+  }
+}
+
+function stopFollowUp() {
+  if (!followUpController) return;
+  followUpController.abort();
+  followUpController = null;
+  streamController = null;
+  setFollowUpBusy(false);
+  const stopBtn = document.getElementById('stopBtn');
+  if (stopBtn) stopBtn.style.display = 'none';
+  fullText += '\n\n> Dibatalkan.\n\n';
+  renderMarkdown(fullText, false);
+  showFooter();
+  showFollowUpRow();
+}
+
+function sendFollowUp() {
+  const input = document.getElementById('followUpInput');
+  const question = input?.value.trim() || '';
+  if (!question || followUpController || !lastActionData) return;
+
+  input.value = '';
+  followUpQuestion = question;
+  turnAnswer = '';
+  fullText += `\n\n---\n\n**Tanya:** ${question}\n\n`;
+  renderMarkdown(fullText, true);
+  setFollowUpBusy(true);
+
+  const stopBtn = document.getElementById('stopBtn');
+  if (stopBtn) stopBtn.style.display = 'inline-flex';
+
+  const onChunk = (chunk) => {
+    turnAnswer += chunk;
+    fullText += chunk;
+    scheduleRender();
+  };
+
+  const onDone = (event) => {
+    followUpTurns.push({ question: followUpQuestion, answer: turnAnswer });
+    lastDoneMeta = event || lastDoneMeta;
+    followUpController = null;
+    streamController = null;
+    setFollowUpBusy(false);
+    if (stopBtn) stopBtn.style.display = 'none';
+    renderMarkdown(fullText, false);
+    showFooter();
+    showFollowUpRow();
+  };
+
+  const onError = (error) => {
+    followUpController = null;
+    streamController = null;
+    setFollowUpBusy(false);
+    if (stopBtn) stopBtn.style.display = 'none';
+    fullText += `\n\n> Gagal: ${error.message}\n\n`;
+    renderMarkdown(fullText, false);
+    showFooter();
+    showFollowUpRow();
+  };
+
+  if (lastActionData.screen) {
+    followUpController = executeScreenFollowUpStream(
+      lastActionData,
+      initialAnswer,
+      followUpTurns,
+      question,
+      lastDoneMeta?.provider || null,
+      lastDoneMeta?.model || null,
+      onChunk,
+      onDone,
+      onError
+    );
+  } else {
+    followUpController = executeFollowUpStream(
+      {
+        action_id: lastActionData.action_id,
+        content: lastActionData.content,
+        image_base64: lastActionData.image_base64,
+        image_mime_type: lastActionData.image_mime_type,
+        target_lang: lastActionData.target_lang,
+        user_prompt: lastActionData.user_prompt,
+        provider: lastDoneMeta?.provider || null,
+        model: lastDoneMeta?.model || null,
+        initial_answer: initialAnswer,
+        turns: followUpTurns,
+        follow_up: question,
+      },
+      onChunk,
+      onDone,
+      onError
+    );
+  }
+  streamController = followUpController;
 }
 
 // --- Rich Markdown Renderer ---
@@ -562,6 +710,8 @@ async function exportResult() {
 // --- Show Error ---
 function showError(message) {
   hideNewContent();
+  hideFollowUpRow();
+  setFollowUpBusy(false);
   const resultContent = document.getElementById('resultContent');
   const hasRetry = !!lastActionData;
 

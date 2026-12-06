@@ -53,7 +53,7 @@ function executeActionStream(params, onChunk, onDone, onError) {
       onChunk?.(event.text);
     } else if (event.type === 'done') {
       settled = true;
-      onDone?.();
+      onDone?.(event);
     } else if (event.type === 'error') {
       settled = true;
       onError?.(new Error(event.message));
@@ -112,7 +112,7 @@ function executeScreenActionStream(payload, onChunk, onDone, onError) {
       onChunk?.(event.text);
     } else if (event.type === 'done') {
       settled = true;
-      onDone?.();
+      onDone?.(event);
     } else if (event.type === 'error') {
       settled = true;
       onError?.(new Error(event.message));
@@ -137,6 +137,98 @@ function executeScreenActionStream(payload, onChunk, onDone, onError) {
     abort() {
       if (settled) return;
       settled = true;
+      invoke('cancel_action', { requestId }).catch(() => {});
+    },
+  };
+}
+
+// --- Follow-up --------------------------------------------------------------
+
+function followUpChannel(onChunk, onDone, onError) {
+  const channel = new Channel();
+  let settled = false;
+  let totalChars = 0;
+  channel.onmessage = (event) => {
+    if (settled) return;
+    if (event.type === 'chunk') {
+      totalChars += event.text.length;
+      if (totalChars > MAX_STREAM_CHARS) {
+        settled = true;
+        onError?.(new Error('Jawaban dipotong: melebihi batas 200.000 karakter'));
+        return;
+      }
+      onChunk?.(event.text);
+    } else if (event.type === 'done') {
+      settled = true;
+      onDone?.(event);
+    } else if (event.type === 'error') {
+      settled = true;
+      onError?.(new Error(event.message));
+    }
+  };
+  return { channel, isSettled: () => settled, stop: () => { settled = true; } };
+}
+
+function executeFollowUpStream(params, onChunk, onDone, onError) {
+  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+  const { channel, isSettled, stop } = followUpChannel(onChunk, onDone, onError);
+
+  invoke('run_follow_up', {
+    request: {
+      action_id: params.action_id,
+      content: params.content || '',
+      image_base64: params.image_base64 || null,
+      image_mime_type: params.image_mime_type || null,
+      target_lang: params.target_lang || null,
+      user_prompt: params.user_prompt || null,
+      provider: params.provider || null,
+      model: params.model || null,
+    },
+    initialAnswer: params.initial_answer || '',
+    turns: params.turns || [],
+    userPrompt: params.follow_up || '',
+    requestId,
+    stream: STREAM_ENABLED,
+    onEvent: channel,
+  }).catch((error) => {
+    if (isSettled()) return;
+    onError?.(error instanceof Error ? error : new Error(String(error)));
+  });
+
+  return {
+    abort() {
+      if (isSettled()) return;
+      stop();
+      invoke('cancel_action', { requestId }).catch(() => {});
+    },
+  };
+}
+
+function executeScreenFollowUpStream(payload, initialAnswer, turns, followUp, provider, model, onChunk, onDone, onError) {
+  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+  const { channel, isSettled, stop } = followUpChannel(onChunk, onDone, onError);
+
+  invoke('run_screen_follow_up', {
+    sessionId: payload.session_id,
+    actionId: payload.action_id,
+    originalUserPrompt: payload.user_prompt || null,
+    initialAnswer,
+    turns,
+    userPrompt: followUp,
+    provider: provider || null,
+    model: model || null,
+    requestId,
+    stream: STREAM_ENABLED,
+    onEvent: channel,
+  }).catch((error) => {
+    if (isSettled()) return;
+    onError?.(error instanceof Error ? error : new Error(String(error)));
+  });
+
+  return {
+    abort() {
+      if (isSettled()) return;
+      stop();
       invoke('cancel_action', { requestId }).catch(() => {});
     },
   };

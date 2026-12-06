@@ -329,6 +329,28 @@ impl History {
         Ok(changed)
     }
 
+    /// Delete interactions older than `days`. Zero keeps history forever.
+    pub fn cleanup_older_than(&self, days: u32) -> Result<usize> {
+        if days == 0 {
+            return Ok(0);
+        }
+        let conn = self.lock();
+        let modifier = format!("-{days} days");
+        let changed = conn.execute(
+            "DELETE FROM interactions
+             WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ','now', ?1)",
+            params![modifier],
+        )?;
+        Ok(changed)
+    }
+
+    /// Remove only the encrypted screen previews, keeping the text history.
+    pub fn clear_thumbs(&self) -> Result<usize> {
+        let conn = self.lock();
+        let changed = conn.execute("DELETE FROM screen_thumbs", [])?;
+        Ok(changed)
+    }
+
     #[cfg(test)]
     pub fn count_thumbs(&self) -> Result<usize> {
         let conn = self.lock();
@@ -650,6 +672,30 @@ mod tests {
             .unwrap();
         assert_eq!(decoded, thumb);
 
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn retention_cleanup_removes_old_rows() {
+        let (history, dir) = temp_history();
+        let old = history
+            .save("explain", "old", "answer", "ollama", "m")
+            .unwrap();
+        let fresh = history
+            .save("explain", "fresh", "answer", "ollama", "m")
+            .unwrap();
+        {
+            let conn = history.lock();
+            conn.execute(
+                "UPDATE interactions SET created_at = '2000-01-01T00:00:00.000Z' WHERE id = ?1",
+                params![old],
+            )
+            .unwrap();
+        }
+        assert_eq!(history.cleanup_older_than(7).unwrap(), 1);
+        assert!(history.get(old).unwrap().is_none());
+        assert!(history.get(fresh).unwrap().is_some());
+        assert_eq!(history.cleanup_older_than(0).unwrap(), 0);
         let _ = std::fs::remove_dir_all(dir);
     }
 

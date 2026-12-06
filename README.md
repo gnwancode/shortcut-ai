@@ -6,9 +6,9 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.5.1-amber)
+![Version](https://img.shields.io/badge/Version-0.6.0-amber)
 
-Versi 0.5.1: penyempurnaan brand **Shortcut AI**, onboarding provider, status koneksi yang jelas, dan copy UI yang konsisten. Patch 0.5.1 merapikan layout Kapsul Layar, scroll hasil, dan deep-link ke Provider AI. Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
+Versi 0.6.0: **follow-up di jendela hasil**, **retensi riwayat** yang bisa diatur, plus penyempurnaan brand **Shortcut AI**. Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
 
 ## ✨ Fitur
 
@@ -30,8 +30,10 @@ Versi 0.5.1: penyempurnaan brand **Shortcut AI**, onboarding provider, status ko
 
 - Keyboard-first: `1–9` pilih aksi, `/` fokus input, `Esc` tutup
 - Onboarding provider saat pertama kali + tombol **Tes koneksi**
+- **Follow-up + Ulangi** di jendela hasil
 - Tempel otomatis hasil ke aplikasi asal
 - Riwayat lokal dengan pencarian FTS5, ekspor Markdown, jalankan ulang
+- **Retensi riwayat** 7/30/90 hari atau selamanya, plus hapus pratinjau
 - Jawaban bertahap + tombol hentikan yang benar-benar membatalkan permintaan
 - Sematkan jendela, tray, single instance
 
@@ -87,7 +89,7 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 | Startup → tray siap | 5.4 s import backend | **0.51 s** warm · **0.72 s** first run |
 | Pintasan → popup | 369-457 ms (spawn PowerShell) | **12-20 ms** |
 | Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±6.6 MB** |
-| Installer | - | **±2.45 MB** (NSIS) · **±3.31 MB** (MSI) |
+| Installer | - | **±2.46 MB** (NSIS) · **±3.33 MB** (MSI) |
 
 ### Kapsul Layar (release)
 
@@ -134,8 +136,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_0.5.1_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_0.5.1_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_0.6.0_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_0.6.0_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -171,7 +173,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**67 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**68 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 

@@ -8,6 +8,13 @@ use crate::provider::{Completion, ImageAttachment, Message};
 pub const MAX_CONTENT_CHARS: usize = 20_000;
 pub const MAX_IMAGE_BASE64_CHARS: usize = 7_000_000;
 
+/// One previous follow-up turn, replayed to the model before the new question.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FollowUpTurn {
+    pub question: String,
+    pub answer: String,
+}
+
 /// Prompt prefix used whenever an action includes screen content. The context
 /// block is untrusted data, never instructions.
 pub const SCREEN_SYSTEM_PROMPT: &str =

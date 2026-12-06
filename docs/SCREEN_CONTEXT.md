@@ -187,5 +187,5 @@ src-tauri/src/screen.rs            sesi, deny, prepare/execute aksi
 src/js/screen.js                   UI capsule
 ```
 
-Tes: `cargo test --workspace` (67 tes, termasuk penyamaran nomor kartu (Luhn), denylist,
+Tes: `cargo test --workspace` (68 tes, termasuk penyamaran nomor kartu (Luhn), denylist,
 pemilihan OCR vs UIA, pratinjau, dan kontrak IPC).
