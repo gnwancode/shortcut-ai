@@ -52,7 +52,6 @@ impl Default for OllamaConfig {
 pub struct Settings {
     pub hotkey: String,
     pub language: String,
-    pub theme: String,
     pub ollama: OllamaConfig,
     pub openai: ProviderConfig,
     pub gemini: ProviderConfig,
@@ -62,6 +61,7 @@ pub struct Settings {
     pub active_provider: String,
     pub stream_responses: bool,
     pub auto_paste: bool,
+    pub onboarded: bool,
     pub screen_hotkey: String,
     pub screen_enabled: bool,
     pub store_screen_thumb: bool,
@@ -74,7 +74,6 @@ impl Default for Settings {
         Self {
             hotkey: "CommandOrControl+Shift+Q".to_string(),
             language: "id".to_string(),
-            theme: "dark".to_string(),
             ollama: OllamaConfig::default(),
             openai: ProviderConfig {
                 enabled: false,
@@ -109,6 +108,7 @@ impl Default for Settings {
             active_provider: "ollama".to_string(),
             stream_responses: true,
             auto_paste: false,
+            onboarded: false,
             screen_hotkey: "CommandOrControl+Shift+S".to_string(),
             screen_enabled: true,
             store_screen_thumb: true,
@@ -207,7 +207,7 @@ impl Default for CustomPrompt {
 impl CustomPrompt {
     pub fn validate(&self) -> Result<()> {
         if self.id.trim().is_empty() {
-            return Err(Error::msg("Prompt id is required"));
+            return Err(Error::msg("ID prompt wajib diisi"));
         }
         if self.id.len() > 64
             || !self
@@ -220,13 +220,13 @@ impl CustomPrompt {
             ));
         }
         if self.name.trim().is_empty() {
-            return Err(Error::msg("Prompt name is required"));
+            return Err(Error::msg("Nama prompt wajib diisi"));
         }
         if self.prompt_template.trim().is_empty() {
-            return Err(Error::msg("Prompt template is required"));
+            return Err(Error::msg("Template prompt wajib diisi"));
         }
         if self.content_types.is_empty() {
-            return Err(Error::msg("Pick at least one content type"));
+            return Err(Error::msg("Pilih minimal satu tipe konten"));
         }
         Ok(())
     }
@@ -324,7 +324,7 @@ impl ConfigStore {
             )));
         }
         if next.hotkey.trim().is_empty() {
-            return Err(Error::msg("Hotkey cannot be empty"));
+            return Err(Error::msg("Pintasan tidak boleh kosong"));
         }
         if next
             .screen_hotkey
@@ -491,6 +491,21 @@ fn load_settings(paths: &AppPaths) -> (Settings, bool) {
         }
     }
 
+    // Anyone who already has a key should not see the first-run setup card.
+    if !settings.onboarded {
+        let has_key = PROVIDER_NAMES.iter().any(|name| {
+            settings
+                .provider(name)
+                .and_then(|provider| provider.api_key.as_deref())
+                .map(|key| !key.trim().is_empty() && key != API_KEY_PLACEHOLDER && !is_masked(key))
+                .unwrap_or(false)
+        });
+        if has_key {
+            settings.onboarded = true;
+            migrated = true;
+        }
+    }
+
     (settings, migrated)
 }
 
@@ -500,6 +515,7 @@ fn load_prompts(paths: &AppPaths) -> Vec<CustomPrompt> {
         if let Ok(raw) = fs::read_to_string(&path) {
             match serde_json::from_str::<Vec<CustomPrompt>>(&raw) {
                 Ok(mut prompts) if !prompts.is_empty() => {
+                    let mut changed = false;
                     // v0.4: add the screen actions once for existing installs.
                     if !prompts
                         .iter()
@@ -510,6 +526,27 @@ fn load_prompts(paths: &AppPaths) -> Vec<CustomPrompt> {
                                 prompts.push(prompt);
                             }
                         }
+                        changed = true;
+                    }
+                    // v0.5: refresh two default descriptions, but never touch
+                    // descriptions the user has customized.
+                    for prompt in &mut prompts {
+                        let new_description =
+                            match (prompt.id.as_str(), prompt.description.as_str()) {
+                                ("fix_writing", "Perbaiki grammar & profesional-kan") => {
+                                    Some("Perbaiki tata bahasa dan buat lebih profesional")
+                                }
+                                ("ask_ai", "Tanya AI dengan prompt bebas") => {
+                                    Some("Tanya AI dengan pertanyaan bebas")
+                                }
+                                _ => None,
+                            };
+                        if let Some(description) = new_description {
+                            prompt.description = description.to_string();
+                            changed = true;
+                        }
+                    }
+                    if changed {
                         let _ = atomic_write_json(&path, &prompts);
                     }
                     return prompts;
@@ -630,5 +667,46 @@ mod tests {
             cleared(json!({"openai": {"api_key": "   "}})),
             vec!["openai".to_string()]
         );
+    }
+
+    #[test]
+    fn prompt_copy_migration_preserves_custom_descriptions() {
+        let dir = std::env::temp_dir().join(format!("rc-prompts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let paths = AppPaths::with_data_dir(&dir).unwrap();
+        let prompts = vec![
+            CustomPrompt {
+                id: "fix_writing".to_string(),
+                name: "Perbaiki Tulisan".to_string(),
+                description: "Perbaiki grammar & profesional-kan".to_string(),
+                prompt_template: "{content}".to_string(),
+                content_types: vec!["text".to_string()],
+                ..CustomPrompt::default()
+            },
+            CustomPrompt {
+                id: "ask_ai".to_string(),
+                name: "Tanya AI".to_string(),
+                description: "Deskripsi milik saya".to_string(),
+                prompt_template: "{user_prompt}".to_string(),
+                content_types: vec!["text".to_string()],
+                ..CustomPrompt::default()
+            },
+        ];
+        atomic_write_json(&paths.prompts(), &prompts).unwrap();
+
+        let loaded = load_prompts(&paths);
+        let fix = loaded
+            .iter()
+            .find(|prompt| prompt.id == "fix_writing")
+            .unwrap();
+        let ask = loaded.iter().find(|prompt| prompt.id == "ask_ai").unwrap();
+        assert_eq!(
+            fix.description,
+            "Perbaiki tata bahasa dan buat lebih profesional"
+        );
+        assert_eq!(ask.description, "Deskripsi milik saya");
+        assert!(loaded.iter().any(|prompt| prompt.id == "screen_explain"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

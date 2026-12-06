@@ -1,5 +1,5 @@
 /**
- * shortcutAI — API layer (Tauri IPC)
+ * Shortcut AI — API layer (Tauri IPC)
  *
  * Same function names as the old HTTP layer so the page scripts are unchanged.
  * Streaming uses a Tauri Channel; cancelling actually drops the upstream HTTP
@@ -47,7 +47,7 @@ function executeActionStream(params, onChunk, onDone, onError) {
       if (totalChars > MAX_STREAM_CHARS) {
         settled = true;
         invoke('cancel_action', { requestId }).catch(() => {});
-        onError?.(new Error('Response truncated: exceeded 200k char limit'));
+        onError?.(new Error('Jawaban dipotong: melebihi batas 200.000 karakter'));
         return;
       }
       onChunk?.(event.text);
@@ -106,7 +106,7 @@ function executeScreenActionStream(payload, onChunk, onDone, onError) {
       if (totalChars > MAX_STREAM_CHARS) {
         settled = true;
         invoke('cancel_action', { requestId }).catch(() => {});
-        onError?.(new Error('Response truncated: exceeded 200k char limit'));
+        onError?.(new Error('Jawaban dipotong: melebihi batas 200.000 karakter'));
         return;
       }
       onChunk?.(event.text);

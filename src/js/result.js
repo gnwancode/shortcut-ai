@@ -1,5 +1,5 @@
 /**
- * shortcutAI — Result Widget Logic
+ * Shortcut AI — Result Widget Logic
  * Handles streaming AI response display with rich markdown rendering.
  */
 
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('stopBtn')?.addEventListener('click', () => {
     if (streamController) {
       streamController.abort();
-      showError('Dibatalkan oleh user — klik Retry untuk coba lagi.');
+      showError('Dibatalkan. Klik Coba lagi untuk mengulang.');
     }
   });
 
@@ -143,7 +143,7 @@ function startStreaming(actionData) {
       fullText = fullText.slice(0, 200000);
       renderMarkdown(fullText, false);
       if (streamController) streamController.abort();
-      showError('Response dipotong: melebihi batas 200k karakter.');
+      showError('Jawaban dipotong: melebihi batas 200.000 karakter.');
       return;
     }
     scheduleRender();
@@ -357,7 +357,7 @@ function renderMarkdown(text, isStreaming) {
       `<div class="code-block-wrap">
         <div class="code-block-header">
           <span class="code-block-lang">${block.lang || 'code'}</span>
-          <button class="btn-copy-code" data-code-idx="${i}" title="Copy code">Copy</button>
+          <button class="btn-copy-code" data-code-idx="${i}" title="Salin kode">Salin</button>
         </div>
         <pre${langAttr}><code class="${langClass}">${highlightedCode}</code></pre>
       </div>`
@@ -391,10 +391,10 @@ function renderMarkdown(text, isStreaming) {
       const code = codeBlocks[idx]?.code;
       if (code) {
         window.rightClickAI.copyToClipboard(code);
-        btn.textContent = '✓ Copied!';
+        btn.textContent = 'Tersalin!';
         btn.classList.add('copied');
         setTimeout(() => {
-          btn.textContent = 'Copy';
+          btn.textContent = 'Salin';
           btn.classList.remove('copied');
         }, 1800);
       }
@@ -496,11 +496,11 @@ function copyResult() {
   window.rightClickAI.copyToClipboard(fullText);
 
   const copyBtn = document.getElementById('copyBtn');
-  copyBtn.innerHTML = '✓ Copied!';
+  copyBtn.innerHTML = 'Tersalin!';
   copyBtn.classList.add('copied');
 
   setTimeout(() => {
-    copyBtn.innerHTML = 'Copy';
+    copyBtn.innerHTML = 'Salin';
     copyBtn.classList.remove('copied');
   }, 2000);
 }
@@ -511,20 +511,20 @@ async function exportResult() {
 
   try {
     const result = await window.rightClickAI.saveFileDialog({
-      defaultName: 'rightclick-ai-result.md',
+      defaultName: 'shortcut-ai-result.md',
       content: fullText,
     });
 
     if (result.success) {
       const exportBtn = document.getElementById('exportBtn');
-      exportBtn.innerHTML = '✓ Saved!';
+      exportBtn.innerHTML = 'Tersimpan!';
       setTimeout(() => {
-        exportBtn.innerHTML = 'Export';
+        exportBtn.innerHTML = 'Ekspor';
       }, 2000);
     }
   } catch (err) {
     console.error('Export failed:', err);
-    showError('Failed to save file: ' + err.message);
+    showError('Gagal menyimpan file: ' + err.message);
   }
 }
 
@@ -539,8 +539,8 @@ function showError(message) {
       <div class="result-error-msg">Terjadi Kesalahan</div>
       <div class="result-error-detail">${escapeHtml(message)}</div>
       <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;">
-        ${hasRetry ? '<button class="btn btn-primary" id="retryBtn">Retry</button>' : ''}
-        <button class="btn btn-ghost" id="errOpenSettings">Buka Settings</button>
+        ${hasRetry ? '<button class="btn btn-primary" id="retryBtn">Coba lagi</button>' : ''}
+        <button class="btn btn-ghost" id="errOpenSettings">Buka Pengaturan</button>
         <button class="btn btn-ghost" id="errClose">Tutup</button>
       </div>
     </div>

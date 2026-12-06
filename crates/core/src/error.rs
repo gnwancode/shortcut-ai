@@ -6,19 +6,19 @@ pub enum Error {
     #[error("{0}")]
     Msg(String),
 
-    #[error("I/O error: {0}")]
+    #[error("Kesalahan I/O: {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("invalid JSON: {0}")]
+    #[error("JSON tidak valid: {0}")]
     Json(#[from] serde_json::Error),
 
-    #[error("database error: {0}")]
+    #[error("Kesalahan database: {0}")]
     Db(#[from] rusqlite::Error),
 
-    #[error("network error: {0}")]
+    #[error("Kesalahan jaringan: {0}")]
     Http(#[from] reqwest::Error),
 
-    #[error("credential store error: {0}")]
+    #[error("Kesalahan penyimpanan kredensial: {0}")]
     Cred(String),
 }
 

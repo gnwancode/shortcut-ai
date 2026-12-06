@@ -133,6 +133,7 @@ pub struct Completion {
 pub struct ProviderStatus {
     pub name: String,
     pub enabled: bool,
+    pub configured: bool,
     pub healthy: bool,
     pub models: Vec<String>,
     pub supports_vision: bool,

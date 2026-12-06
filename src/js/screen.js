@@ -1,5 +1,5 @@
 /**
- * shortcutAI — Context Capsule
+ * Shortcut AI — Kapsul Layar
  * Shows what the assistant sees on screen before anything is sent.
  */
 
@@ -8,8 +8,8 @@ let screenActions = [];
 let imageEnabled = false;
 
 const SOURCE_LABELS = {
-  uia: 'UI Automation',
-  ocr: 'OCR',
+  uia: 'Teks aplikasi',
+  ocr: 'Teks gambar (OCR)',
   none: 'Teks tidak tersedia',
 };
 
@@ -155,8 +155,8 @@ function showContext(view) {
   chip.checked = false;
   chip.disabled = !view.has_image;
   chip.parentElement.title = view.has_image
-    ? 'Sertakan screenshot ke model (untuk aksi visual)'
-    : 'Screenshot tidak tersedia untuk window ini';
+    ? 'Kirim gambar layar ke model untuk aksi ini'
+    : 'Gambar layar tidak tersedia untuk jendela ini';
 
   const preview = document.getElementById('screenPreview');
   const text = (view.text_preview || '').trim();
@@ -199,7 +199,7 @@ function renderActions() {
     const disabled = action.needs_vision && !hasImage;
     if (disabled) {
       item.classList.add('disabled');
-      item.title = 'Aksi ini membutuhkan screenshot/vision';
+      item.title = 'Aksi ini membutuhkan gambar layar';
     }
     item.style.animationDelay = `${index * 0.03}s`;
 
@@ -215,7 +215,7 @@ function renderActions() {
     const desc = document.createElement('div');
     desc.className = 'action-desc';
     desc.textContent = action.needs_vision
-      ? `${action.description} · Vision`
+      ? `${action.description} · Perlu gambar`
       : action.description || '';
     info.appendChild(name);
     info.appendChild(desc);
@@ -244,7 +244,7 @@ function renderActions() {
 async function dispatch(action, userPrompt = null) {
   if (!screenView) return;
   if (action.needs_vision && !screenView.has_image) {
-    showError('Aksi ini membutuhkan screenshot, tetapi gambar layar tidak tersedia.');
+    showError('Aksi ini membutuhkan gambar layar, tetapi gambar tidak tersedia.');
     return;
   }
 

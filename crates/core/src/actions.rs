@@ -49,7 +49,7 @@ pub struct RunRequest {
 impl RunRequest {
     pub fn validate(&self) -> Result<()> {
         if self.action_id.trim().is_empty() || self.action_id.chars().count() > 64 {
-            return Err(Error::msg("Invalid action id"));
+            return Err(Error::msg("Aksi tidak dikenal"));
         }
         if self.content.chars().count() > MAX_CONTENT_CHARS {
             return Err(Error::msg(format!(
@@ -65,17 +65,17 @@ impl RunRequest {
         }
         if let Some(image) = &self.image_base64 {
             if image.chars().count() > MAX_IMAGE_BASE64_CHARS {
-                return Err(Error::msg("Image is too large (max ~5 MB)"));
+                return Err(Error::msg("Gambar terlalu besar (maksimal ±5 MB)"));
             }
         }
         if let Some(model) = &self.model {
             if model.chars().count() > 128 {
-                return Err(Error::msg("Model name is too long"));
+                return Err(Error::msg("Nama model terlalu panjang"));
             }
         }
         if let Some(screen) = &self.screen {
             if screen.visible_text.chars().count() > 40_000 {
-                return Err(Error::msg("Screen context is too large"));
+                return Err(Error::msg("Konteks layar terlalu besar"));
             }
         }
         Ok(())

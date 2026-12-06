@@ -163,7 +163,7 @@ impl History {
             }
         }
         if id == 0 {
-            return Err(crate::error::Error::msg("history database is busy"));
+            return Err(crate::error::Error::msg("Database riwayat sedang sibuk"));
         }
 
         if let Some(thumb) = thumb {

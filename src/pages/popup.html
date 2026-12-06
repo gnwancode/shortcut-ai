@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>shortcutAI</title>
+  <title>Shortcut AI</title>
   <link rel="icon" type="image/png" href="../favicon.png" />
   <link rel="stylesheet" href="../styles/main.css" />
 </head>
@@ -11,8 +11,8 @@
   <div class="shell popup-shell" id="popup">
     <header class="popup-head">
       <div class="brand">
-        <span class="brand-mark">⚡</span>
-        <span class="brand-name">shortcutAI</span>
+        <img class="brand-mark" src="../mark.svg" alt="" aria-hidden="true" />
+        <span class="brand-name">Shortcut <span class="brand-ai">AI</span></span>
       </div>
       <div class="type-badge" id="contentTypeBadge" style="display: none">
         <span id="contentTypeIcon">📝</span>
@@ -31,6 +31,18 @@
     <div class="image-wrap" id="imagePreviewWrap">
       <img id="imagePreview" alt="Pratinjau gambar" />
       <div class="image-meta" id="imageMeta"></div>
+    </div>
+
+    <div class="setup-card" id="setupCard" style="display: none">
+      <img class="setup-mark" src="../mark.svg" alt="" aria-hidden="true" />
+      <div class="setup-title">Siapkan Shortcut AI</div>
+      <div class="setup-desc">
+        Pilih provider dan masukkan kunci API. Setelah itu, sorot teks atau baca layar dan pilih aksi.
+      </div>
+      <div class="setup-actions">
+        <button id="setupOpen" class="btn btn-primary">Atur provider</button>
+        <button id="setupLater" class="btn btn-ghost">Nanti saja</button>
+      </div>
     </div>
 
     <div class="action-list" id="actionList"></div>
@@ -55,7 +67,7 @@
       <span class="hint"><kbd class="kbd">Esc</kbd></span>
       <label class="auto-paste">
         <input type="checkbox" id="autoPasteCheck" />
-        Auto-paste
+        Tempel otomatis
       </label>
     </footer>
 

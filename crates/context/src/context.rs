@@ -61,7 +61,7 @@ fn capture_window_inner(
 
     if info.pid == std::process::id() {
         return Err(ContextError::Unavailable(
-            "window milik shortcutAI".to_string(),
+            "jendela milik Shortcut AI".to_string(),
         ));
     }
     if privacy::is_denied(&info.app, &options.denylist) {

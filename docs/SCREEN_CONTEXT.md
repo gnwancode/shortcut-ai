@@ -1,6 +1,6 @@
-# Context Capsule — desain & batasan
+# Kapsul Layar (Context Capsule) — desain & batasan
 
-Dokumen ini menjelaskan cara shortcutAI membaca window aktif, apa yang dikirim ke
+Dokumen ini menjelaskan cara Shortcut AI membaca window aktif, apa yang dikirim ke
 model, dan di mana batasnya. Prinsip utamanya satu: **konteks hanya diambil saat
 kamu memintanya, dan tidak ada yang dikirim sampai kamu memilih aksi.**
 
@@ -12,7 +12,7 @@ Ctrl+Shift+S
    ├─ foreground window (GetForegroundWindow)
    │     └─ pid, process name, title, URL (bila tersedia)
    │
-   ├─ denylist / window milik shortcutAI  ──► tolak, tampilkan alasan
+   ├─ denylist / window milik Shortcut AI  ──► tolak, tampilkan alasan
    │
    ├─ UI Automation (≤ 500 node, ≤ 16.000 char, budget ~120 ms)
    │
@@ -21,9 +21,9 @@ Ctrl+Shift+S
    ├─ OCR lokal (Windows.Media.Ocr) bila teks UIA < 200 char
    │     atau browser tidak mengekspos Document
    │
-   ├─ redaksi rahasia + thumbnail 320 px (JPEG q60)
+   ├─ penyamaran rahasia + pratinjau 320 px (JPEG q60)
    │
-   └─ capsule: app, judul, sumber teks, preview, thumbnail
+   └─ capsule: app, judul, sumber teks, preview, pratinjau
          │
          └─ pilih aksi ──► teks konteks (selalu)
                           └─ JPEG 1280 px q80 (hanya aksi vision)
@@ -41,7 +41,7 @@ membuang sesi; tidak ada yang tersimpan kecuali kamu menjalankan aksi.
 | **Tidak ada teks** | App tanpa aksesibilitas dan OCR gagal | Capsule tetap bisa memakai screenshot untuk aksi vision. |
 
 Chrome/Edge hanya mengekspos teks halaman lewat UIA saat window foreground dan
-aksesibilitas renderer aktif. Karena itu shortcutAI membaca UIA **sebelum**
+aksesibilitas renderer aktif. Karena itu Shortcut AI membaca UIA **sebelum**
 capsule mengambil fokus: target di-restore/di-foreground-kan, pohon UIA diambil,
 baru capsule ditampilkan. Query pertama sering hanya mengaktifkan accessibility
 tree Chromium, jadi untuk browser ada satu pass kedua setelah 120 ms bila
@@ -69,7 +69,7 @@ Model tidak punya tool, jadi teks di layar tidak bisa memicu aksi otomatis.
 - **PrintWindow(PW_RENDERFULLCONTENT)** adalah fallback. Untuk sebagian window
   GPU hasilnya kosong; karena itu BitBlt dicoba lebih dulu.
 - **Capsule disembunyikan sebelum piksel diambil.** Screenshot, OCR, dan
-  thumbnail tidak pernah memuat capsule itu sendiri atau kotak hitam di area
+  pratinjau tidak pernah memuat capsule itu sendiri atau kotak hitam di area
   tempat capsule berada.
 - Ukuran window dibatasi 8.000 px per sisi; window lebih besar ditolak.
 - Capsule memakai `WDA_EXCLUDEFROMCAPTURE`, jadi ia tidak pernah ikut
@@ -84,10 +84,10 @@ Model tidak punya tool, jadi teks di layar tidak bisa memicu aksi otomatis.
 Default: KeePass/KeePassXC, 1Password, Bitwarden, LastPass, Dashlane, Enpass,
 RoboForm, `logonui.exe`, `lockapp.exe`, `credentialui.exe`, `consent.exe`, dan
 `mstsc.exe` (Remote Desktop). Nama proses dicocokkan case-insensitive, dengan
-atau tanpa `.exe`. Daftar bisa ditambah di Settings → Layar, dan tombol
+atau tanpa `.exe`. Daftar bisa ditambah di Pengaturan → Layar, dan tombol
 "Jangan lihat app ini" di capsule menambahkan app yang sedang aktif.
 
-### Redaksi
+### Penyamaran
 
 Berjalan sebelum teks disimpan atau dikirim:
 
@@ -96,18 +96,18 @@ Berjalan sebelum teks disimpan atau dikirim:
 - Nomor kartu yang lolos **Luhn** (bukan semua angka 16 digit)
 - Field password UIA tidak pernah diambil; nilainya diganti `[REDACTED]`
 
-Redaksi bersifat konservatif dan bisa dimatikan di Settings. Untuk password
+Penyamaran bersifat konservatif dan bisa dimatikan di Pengaturan. Untuk password
 manager, denylist adalah lapisan pertama dan utama.
 
 ### Riwayat
 
 Riwayat skema v3 menyimpan teks, aksi, provider/model, `source`, `app`, `title`,
-`url`, dan waktu. Thumbnail disimpan terpisah di tabel `screen_thumbs`:
+`url`, dan waktu. Pratinjau disimpan terpisah di tabel `screen_thumbs`:
 
 - dienkripsi **DPAPI** (per user Windows),
 - hanya bila `store_screen_thumb` aktif,
 - kedaluwarsa **24 jam**, dibersihkan saat startup dan tiap jam,
-- tidak pernah ikut export Markdown.
+- tidak pernah ikut ekspor Markdown.
 
 Screenshot penuh **tidak** disimpan; ia hanya hidup di memori selama sesi
 capsule dan dibuang setelah aksi selesai.
@@ -143,7 +143,7 @@ lain memakai model vision masing-masing; Ollama tergantung model yang dipasang.
 | VS Code | OCR (Electron) | ±457 ms |
 | Explorer | UIA | ±420 ms |
 
-Angka ini termasuk foreground lookup, UIA, capture, redaksi, thumbnail, dan
+Angka ini termasuk foreground lookup, UIA, capture, penyamaran, pratinjau, dan
 encode. Waktu model terpisah dan tergantung provider.
 
 Reproduksi:
@@ -157,15 +157,15 @@ cargo run -p rightclick-context --example probe -- --title Chrome --force-ocr
 
 - **Bukan OCR sempurna.** Teks miring, font kecil, dan background ramai bisa
   salah baca. UIA selalu diutamakan bila tersedia.
-- **App elevated.** Bila shortcutAI tidak berjalan elevated, UIA ke app admin
+- **App elevated.** Bila Shortcut AI tidak berjalan elevated, UIA ke app admin
   bisa ditolak. Capture biasanya tetap bekerja.
 - **Game / canvas / video.** Tidak ada teks UIA; OCR hanya membaca teks yang
   terlihat, bukan isi internal.
 - **Window tertutup/off-screen.** Bisa menghasilkan gambar kosong. Posisi
   multi-monitor dengan koordinat negatif didukung selama window terlihat.
-- **Hotkey global bersifat eksklusif.** `Ctrl+Shift+S` adalah Save As di banyak
-  app; ganti di Settings bila bentrok. Hotkey layar divalidasi agar tidak sama
-  dengan hotkey clipboard. Saat capsule sedang fokus, hotkey yang sama
+- **Pintasan global bersifat eksklusif.** `Ctrl+Shift+S` adalah Save As di banyak
+  app; ganti di Pengaturan bila bentrok. Pintasan layar divalidasi agar tidak sama
+  dengan pintasan clipboard. Saat capsule sedang fokus, pintasan yang sama
   menutupnya; tombol **Coba lagi** membaca ulang window target tanpa perlu
   memindahkan fokus.
 - **Satu window.** Tidak ada capture seluruh desktop, multi-window, atau
@@ -180,12 +180,12 @@ crates/context/src/foreground.rs   window, pid, title, URL
 crates/context/src/uia.rs          UI Automation traversal
 crates/context/src/capture.rs      BitBlt/PrintWindow + JPEG
 crates/context/src/ocr.rs          Windows.Media.Ocr
-crates/context/src/privacy.rs      denylist + redaksi
+crates/context/src/privacy.rs      denylist + penyamaran
 crates/context/src/context.rs      orkestrasi + pilihan sumber teks
 crates/context/src/model.rs        tipe data bersama
 src-tauri/src/screen.rs            sesi, deny, prepare/execute aksi
 src/js/screen.js                   UI capsule
 ```
 
-Tes: `cargo test --workspace` (66 tes, termasuk redaksi Luhn, denylist,
-pemilihan OCR vs UIA, thumbnail, dan kontrak IPC).
+Tes: `cargo test --workspace` (67 tes, termasuk penyamaran nomor kartu (Luhn), denylist,
+pemilihan OCR vs UIA, pratinjau, dan kontrak IPC).

@@ -1,10 +1,15 @@
 @echo off
 setlocal
-title shortcutAI
+title Shortcut AI
 cd /d "%~dp0"
 
 if exist "target\release\rightclick-ai.exe" (
     start "" "target\release\rightclick-ai.exe"
+    exit /b 0
+)
+
+if exist "dist\rightclick-ai.exe" (
+    start "" "dist\rightclick-ai.exe"
     exit /b 0
 )
 

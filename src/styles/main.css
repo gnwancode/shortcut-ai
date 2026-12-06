@@ -389,13 +389,13 @@ input[type="checkbox"]:checked::before {
 .brand-mark {
   width: 20px;
   height: 20px;
-  display: grid;
-  place-items: center;
+  flex: 0 0 20px;
+  display: block;
   border-radius: 6px;
-  background: var(--accent-subtle);
-  border: 1px solid var(--accent-border);
+}
+
+.brand-ai {
   color: var(--accent);
-  font-size: 11px;
 }
 
 .brand-name {
@@ -471,6 +471,49 @@ input[type="checkbox"]:checked::before {
 .remove-image:hover {
   color: var(--accent-hover);
   text-decoration: underline;
+}
+
+.setup-card {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 8px 12px;
+  padding: 14px;
+  border: 1px solid var(--accent-border);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(245, 165, 36, 0.08), transparent 70%),
+    var(--bg-elevated);
+}
+
+.setup-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.setup-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.setup-desc {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.setup-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.setup-actions .btn {
+  font-size: 11px;
+  padding: 6px 10px;
 }
 
 .action-list {
@@ -1060,13 +1103,9 @@ input[type="checkbox"]:checked::before {
 .settings-logo {
   width: 22px;
   height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 6px;
-  background: var(--accent-subtle);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-size: 11px;
+  flex: 0 0 22px;
+  display: block;
+  border-radius: 7px;
 }
 
 .settings-title-text {
@@ -1076,7 +1115,7 @@ input[type="checkbox"]:checked::before {
   letter-spacing: -0.01em;
 }
 
-.settings-title-text span {
+.settings-title-text .settings-section-label {
   color: var(--text-tertiary);
   font-weight: 400;
   margin-left: 6px;
@@ -1305,6 +1344,11 @@ textarea.input::placeholder {
 }
 
 /* Provider cards */
+.provider-refresh {
+  margin: 0 0 14px;
+  font-size: 11px;
+}
+
 .provider-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -1733,13 +1777,8 @@ textarea.input::placeholder {
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
-  display: grid;
-  place-items: center;
+  display: block;
   border-radius: 12px;
-  background: var(--accent-subtle);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
-  font-size: 20px;
 }
 
 .about-name {
@@ -1747,6 +1786,10 @@ textarea.input::placeholder {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.about-actions {
+  margin-top: 14px;
 }
 
 .about-version {

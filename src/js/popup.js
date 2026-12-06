@@ -1,5 +1,5 @@
 /**
- * shortcutAI — Popup Logic
+ * Shortcut AI — Popup Logic
  * Handles action menu display, keyboard shortcuts, and auto-paste.
  */
 
@@ -33,6 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (input) input.value = '';
     document.getElementById('langOverlay')?.classList.remove('active');
     clipboardData = data;
+    syncOnboarding();
     await processClipboard(data);
   });
 
@@ -61,6 +62,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   autoPasteCheckbox.addEventListener('change', () => {
     updateSettings({ auto_paste: autoPasteCheckbox.checked }).catch(console.warn);
   });
+
+  // First-run setup card
+  document.getElementById('setupOpen').addEventListener('click', () => {
+    window.rightClickAI.openSettings();
+  });
+  document.getElementById('setupLater').addEventListener('click', async () => {
+    try {
+      await updateSettings({ onboarded: true });
+    } catch (_) {
+      /* still hide it for this session */
+    }
+    hideSetup();
+  });
+  syncOnboarding();
 
   // Ask AI input
   document.getElementById('askAiInput').addEventListener('keydown', (e) => {
@@ -105,6 +120,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (e.key === 'Escape') {
         document.getElementById('askAiInput').blur();
       }
+      return;
+    }
+
+    // While the first-run setup card replaces the action list, only Esc works.
+    if (document.getElementById('setupCard').style.display === 'flex') {
+      if (e.key === 'Escape') window.rightClickAI.closeWindow();
       return;
     }
 
@@ -246,7 +267,7 @@ async function processClipboard(data) {
       const preview = data.text.substring(0, 60).replace(/\n/g, ' ');
       previewText.textContent = preview + (data.text.length > 60 ? '...' : '');
     } else {
-      previewText.textContent = 'Teks kosong — pilih gambar atau ketik prompt';
+      previewText.textContent = 'Belum ada teks. Pilih gambar atau ketik pertanyaan.';
     }
   }
 
@@ -269,7 +290,7 @@ async function processClipboard(data) {
     askAiContainer.style.display = 'flex';
   } catch (err) {
     console.error('Detection failed:', err);
-    showPopupError('Backend tidak tersedia. Pastikan aplikasi berjalan.');
+    showPopupError('Layanan AI belum siap. Coba buka ulang aplikasi.');
     // Fallback: show default actions
     renderActions([
       { id: 'translate', name: 'Terjemahkan', icon: '\u{1F310}', description: 'Terjemahkan teks' },
@@ -406,7 +427,30 @@ function sendAskAI() {
   window.rightClickAI.executeAction(actionData);
 }
 
+function showSetup() {
+  document.getElementById('setupCard').style.display = 'flex';
+  document.getElementById('actionList').style.display = 'none';
+  document.getElementById('askAiContainer').style.display = 'none';
+}
+
+function hideSetup() {
+  document.getElementById('setupCard').style.display = 'none';
+  document.getElementById('actionList').style.display = '';
+  document.getElementById('askAiContainer').style.display = '';
+}
+
+async function syncOnboarding() {
+  try {
+    const settings = await getSettings();
+    if (settings.onboarded === false) showSetup();
+    else hideSetup();
+  } catch (_) {
+    /* keep the current state when settings are unavailable */
+  }
+}
+
 function showPopupError(message) {
+  hideSetup();
   const actionList = document.getElementById('actionList');
   actionList.innerHTML = '';
   const wrap = document.createElement('div');
@@ -419,7 +463,7 @@ function showPopupError(message) {
   text.textContent = message;
   const button = document.createElement('button');
   button.className = 'btn btn-ghost';
-  button.textContent = '⚙️ Buka Settings';
+  button.textContent = 'Buka Pengaturan';
   button.addEventListener('click', () => window.rightClickAI.openSettings());
   wrap.appendChild(icon);
   wrap.appendChild(text);

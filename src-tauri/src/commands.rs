@@ -83,7 +83,10 @@ pub async fn update_settings(
             "screen_hotkey": before.screen_hotkey,
             "screen_enabled": before.screen_enabled,
         }));
-        return Err("Hotkey tidak bisa didaftarkan (mungkin dipakai aplikasi lain)".to_string());
+        return Err(
+            "Pintasan tidak bisa didaftarkan (mungkin dipakai aplikasi lain). Coba Ctrl+Alt+S atau Ctrl+Shift+Space."
+                .to_string(),
+        );
     }
 
     let _ = app.emit("settings-changed", ());
@@ -479,14 +482,8 @@ pub async fn open_settings(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn update_hotkey(app: AppHandle, state: State<'_, AppState>, hotkey: String) -> bool {
-    let settings = state.core.config.settings();
-    crate::register_hotkeys(
-        &app,
-        &hotkey,
-        &settings.screen_hotkey,
-        settings.screen_enabled,
-    )
+pub fn open_data_dir(state: State<'_, AppState>) -> bool {
+    crate::platform::open_folder(&state.core.paths.data_dir)
 }
 
 // --- History ----------------------------------------------------------------

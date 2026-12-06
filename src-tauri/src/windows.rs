@@ -19,7 +19,7 @@ pub const SCREEN: &str = "screen";
 
 pub fn create_popup(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("pages/popup.html".into()))
-        .title("shortcutAI")
+        .title("Shortcut AI")
         .inner_size(320.0, 420.0)
         .decorations(false)
         .transparent(true)
@@ -33,7 +33,7 @@ pub fn create_popup(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 
 pub fn create_result(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     WebviewWindowBuilder::new(app, RESULT, WebviewUrl::App("pages/result.html".into()))
-        .title("shortcutAI — Result")
+        .title("Shortcut AI — Hasil")
         .inner_size(520.0, 450.0)
         .min_inner_size(340.0, 220.0)
         .decorations(false)
@@ -49,7 +49,7 @@ pub fn create_result(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 pub fn create_screen(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window =
         WebviewWindowBuilder::new(app, SCREEN, WebviewUrl::App("pages/screen.html".into()))
-            .title("shortcutAI — Screen")
+            .title("Shortcut AI — Layar")
             .inner_size(360.0, 540.0)
             .min_inner_size(320.0, 420.0)
             .decorations(false)
@@ -205,7 +205,7 @@ pub fn show_settings(app: &AppHandle) {
 
     let window =
         WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("pages/settings.html".into()))
-            .title("shortcutAI — Settings")
+            .title("Shortcut AI — Pengaturan")
             .inner_size(900.0, 650.0)
             .min_inner_size(760.0, 520.0)
             .decorations(false)
