@@ -220,6 +220,14 @@ mod imp {
             result as isize > 32
         }
     }
+
+    /// Open a folder in Explorer. Used by Settings → Tentang.
+    pub fn open_folder(path: &std::path::Path) -> bool {
+        std::process::Command::new("explorer")
+            .arg(path)
+            .spawn()
+            .is_ok()
+    }
 }
 
 #[cfg(not(windows))]
@@ -253,6 +261,10 @@ mod imp {
     }
 
     pub fn open_url(_url: &str) -> bool {
+        false
+    }
+
+    pub fn open_folder(_path: &std::path::Path) -> bool {
         false
     }
 }

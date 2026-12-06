@@ -1,5 +1,5 @@
 /**
- * shortcutAI — Tauri bridge
+ * Shortcut AI — Tauri bridge
  *
  * Exposes the same `window.rightClickAI` surface the Electron preload used, so
  * popup.js / result.js / settings.js stay unchanged. Everything goes through
@@ -27,6 +27,7 @@
     minimizeWindow: () => call('minimize_window'),
     togglePin: () => call('toggle_pin'),
     openSettings: () => call('open_settings'),
+  openDataDir: () => call('open_data_dir'),
 
     // Clipboard
     copyToClipboard: (text) => call('copy_text', { text: String(text ?? '') }),
@@ -36,13 +37,12 @@
     executeAction: (data) => call('execute_action', { data }),
 
     // Settings
-    updateHotkey: (hotkey) => call('update_hotkey', { hotkey }),
     getAutoPaste: () => call('get_auto_paste'),
 
     // File dialog (returns the legacy { success, filePath } shape)
     saveFileDialog: async (opts) => {
       const path = await call('save_text_file', {
-        defaultName: opts?.defaultName || 'rightclick-ai-result.md',
+        defaultName: opts?.defaultName || 'shortcut-ai-result.md',
         content: opts?.content || '',
       });
       return path ? { success: true, filePath: path } : { success: false };

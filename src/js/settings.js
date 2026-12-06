@@ -1,9 +1,18 @@
 /**
- * shortcutAI — Settings Logic
+ * Shortcut AI — Settings Logic
  * Manages settings UI, provider configuration, custom prompts, and history.
  */
 
 let currentSettings = {};
+
+const PROVIDER_LABELS = {
+  ollama: 'Ollama',
+  openai: 'OpenAI',
+  gemini: 'Google Gemini',
+  anthropic: 'Anthropic',
+  openrouter: 'OpenRouter',
+  opencode: 'OpenCode Go',
+};
 
 const ACTION_META = {
   translate: { icon: '\u{1F310}', name: 'Terjemahkan' },
@@ -40,6 +49,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.rightClickAI.minimizeWindow();
   });
 
+  document.getElementById('openDataDir')?.addEventListener('click', async () => {
+    const opened = await window.rightClickAI.openDataDir();
+    if (!opened) showToast('Gagal membuka folder data', 'error');
+  });
+
   // Sidebar navigation
   document.querySelectorAll('.sidebar-item').forEach(item => {
     item.addEventListener('click', () => {
@@ -70,23 +84,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   // General settings change handlers
   document.getElementById('languageSelect').addEventListener('change', async (e) => {
     await updateSettings({ language: e.target.value });
-    showToast('Bahasa default diperbarui');
+    showToast('Bahasa tujuan diperbarui');
   });
 
   document.getElementById('streamToggle').addEventListener('change', async (e) => {
     await updateSettings({ stream_responses: e.target.checked });
-    showToast('Streaming ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
+    showToast('Tampilan bertahap ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
   });
 
   document.getElementById('autoPasteToggle')?.addEventListener('change', async (e) => {
     await updateSettings({ auto_paste: e.target.checked });
-    showToast('Auto-paste ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
+    showToast('Tempel otomatis ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
   });
 
   document.getElementById('screenEnabled')?.addEventListener('change', async (e) => {
     try {
       await updateSettings({ screen_enabled: e.target.checked });
-      showToast('Context Capsule ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
+      showToast('Kapsul Layar ' + (e.target.checked ? 'diaktifkan' : 'dinonaktifkan'));
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan', 'error');
       await loadSettings();
@@ -95,12 +109,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('storeScreenThumb')?.addEventListener('change', async (e) => {
     await updateSettings({ store_screen_thumb: e.target.checked });
-    showToast('Thumbnail layar ' + (e.target.checked ? 'disimpan 24 jam' : 'tidak disimpan'));
+    showToast('Pratinjau layar ' + (e.target.checked ? 'disimpan 24 jam' : 'tidak disimpan'));
   });
 
   document.getElementById('redactSensitive')?.addEventListener('change', async (e) => {
     await updateSettings({ redact_sensitive: e.target.checked });
-    showToast('Redaksi data sensitif ' + (e.target.checked ? 'aktif' : 'nonaktif'));
+    showToast('Penyamaran data sensitif ' + (e.target.checked ? 'aktif' : 'nonaktif'));
   });
 
   document.getElementById('screenDenylist')?.addEventListener('blur', async (e) => {
@@ -109,7 +123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       .map((line) => line.trim())
       .filter(Boolean);
     await updateSettings({ screen_denylist: list });
-    showToast('Daftar pengecualian disimpan');
+    showToast('Daftar aplikasi yang tidak dibaca disimpan');
   });
 
   // Hotkey inputs
@@ -130,7 +144,7 @@ async function loadSettingsWithRetry(maxRetries) {
     }
   }
   console.error('All settings load attempts failed');
-  showToast('Backend belum siap. Coba restart aplikasi.', 'error');
+  showToast('Aplikasi belum siap. Coba lagi.', 'error');
 }
 
 // --- Section Navigation ---
@@ -163,6 +177,10 @@ async function loadSettings() {
     document.getElementById('hotkeyInput').value = currentSettings.hotkey || 'CommandOrControl+Shift+Q';
     const aboutHotkey = document.getElementById('aboutHotkey');
     if (aboutHotkey) aboutHotkey.textContent = currentSettings.hotkey || 'CommandOrControl+Shift+Q';
+    const aboutScreenHotkey = document.getElementById('aboutScreenHotkey');
+    if (aboutScreenHotkey) {
+      aboutScreenHotkey.textContent = currentSettings.screen_hotkey || 'CommandOrControl+Shift+S';
+    }
 
     const screenEnabled = document.getElementById('screenEnabled');
     if (screenEnabled) screenEnabled.checked = currentSettings.screen_enabled !== false;
@@ -243,7 +261,7 @@ async function loadSettings() {
     updateActiveProviderUI(currentSettings.active_provider || 'ollama');
   } catch (err) {
     console.error('Failed to load settings:', err);
-    showToast('Gagal memuat settings', 'error');
+    showToast('Gagal memuat pengaturan', 'error');
   }
 }
 
@@ -282,7 +300,7 @@ async function saveAndUseProvider(providerName) {
       const key = document.getElementById('openai-key').value.trim();
       const model = document.getElementById('openai-model').value;
       if (!key) {
-        showToast('Masukkan API key yang valid', 'error');
+        showToast('Masukkan kunci API yang valid', 'error');
         return;
       }
       if (isKeyMasked(key, currentSettings.openai?.api_key)) {
@@ -294,7 +312,7 @@ async function saveAndUseProvider(providerName) {
       const key = document.getElementById('gemini-key').value.trim();
       const model = document.getElementById('gemini-model').value;
       if (!key) {
-        showToast('Masukkan API key yang valid', 'error');
+        showToast('Masukkan kunci API yang valid', 'error');
         return;
       }
       if (isKeyMasked(key, currentSettings.gemini?.api_key)) {
@@ -306,7 +324,7 @@ async function saveAndUseProvider(providerName) {
       const key = document.getElementById('anthropic-key').value.trim();
       const model = document.getElementById('anthropic-model').value;
       if (!key) {
-        showToast('Masukkan API key yang valid', 'error');
+        showToast('Masukkan kunci API yang valid', 'error');
         return;
       }
       if (isKeyMasked(key, currentSettings.anthropic?.api_key)) {
@@ -318,7 +336,7 @@ async function saveAndUseProvider(providerName) {
       const key = document.getElementById('openrouter-key').value.trim();
       const model = document.getElementById('openrouter-model').value.trim();
       if (!key) {
-        showToast('Masukkan API key yang valid', 'error');
+        showToast('Masukkan kunci API yang valid', 'error');
         return;
       }
       if (isKeyMasked(key, currentSettings.openrouter?.api_key)) {
@@ -330,7 +348,7 @@ async function saveAndUseProvider(providerName) {
       const key = document.getElementById('opencode-key').value.trim();
       const model = document.getElementById('opencode-model').value.trim() || 'claude-haiku-5-5';
       if (!key) {
-        showToast('Masukkan API key yang valid', 'error');
+        showToast('Masukkan kunci API yang valid', 'error');
         return;
       }
       if (isKeyMasked(key, currentSettings.opencode?.api_key)) {
@@ -341,10 +359,11 @@ async function saveAndUseProvider(providerName) {
     }
 
     updates.active_provider = providerName;
+    updates.onboarded = true;
     await updateSettings(updates);
     currentSettings = await getSettings();
     updateActiveProviderUI(providerName);
-    showToast(`${providerName} tersimpan dan aktif`);
+    showToast(`${PROVIDER_LABELS[providerName] || providerName} tersimpan dan aktif`);
 
     checkProviderStatus(true);
   } catch (err) {
@@ -368,39 +387,67 @@ async function checkProviderStatus(force = false) {
     providers.forEach(p => {
       const badge = document.getElementById(`status-${p.name}`);
       if (!badge) return;
+      badge.style.color = '';
 
-      // Vision indicator on the provider-type line
-      const typeEl = document.querySelector(`#card-${p.name} .provider-type`);
-      if (typeEl) {
-        if (!typeEl.dataset.base) typeEl.dataset.base = typeEl.textContent.trim();
-        typeEl.textContent = typeEl.dataset.base;
-      }
-
-      if (p.healthy) {
+      if (p.name !== 'ollama' && !p.configured) {
+        badge.className = 'badge';
+        badge.textContent = 'Belum ada kunci';
+        badge.style.color = 'var(--text-tertiary)';
+      } else if (!p.enabled) {
+        badge.className = 'badge';
+        badge.textContent = 'Belum aktif';
+        badge.style.color = 'var(--text-tertiary)';
+      } else if (p.healthy) {
         badge.className = 'badge badge-success';
-        badge.textContent = `Online (${p.models.length} models)`;
+        badge.textContent = `Siap (${p.models.length} model)`;
 
-        // Update model select for Ollama
+        // Suggest the models reported by the provider.
         if (p.name === 'ollama' && p.models.length > 0) {
           const select = document.getElementById('ollama-model');
           const prev = select.value;
           select.innerHTML = p.models.map(m =>
             `<option value="${m}">${m}</option>`
           ).join('');
-          // restore previous selection if still available
           if (p.models.includes(prev)) select.value = prev;
         }
-      } else if (p.enabled || p.name === 'ollama') {
+        if (p.name === 'opencode' && p.models.length > 0) {
+          const list = document.getElementById('opencode-models');
+          if (list) {
+            list.innerHTML = p.models
+              .map(m => `<option value="${m}"></option>`)
+              .join('');
+          }
+        }
+      } else {
         badge.className = 'badge badge-error';
         badge.textContent = 'Offline';
-      } else {
-        badge.className = 'badge';
-        badge.textContent = 'Tidak dikonfigurasi';
-        badge.style.color = 'var(--text-tertiary)';
       }
     });
+    return true;
   } catch (err) {
     console.error('Failed to check providers:', err);
+    return false;
+  }
+}
+
+async function testProviders() {
+  const btn = document.getElementById('testProviders');
+  const label = btn?.textContent || 'Tes koneksi';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Menguji…';
+  }
+  try {
+    const ok = await checkProviderStatus(true);
+    showToast(
+      ok ? 'Status provider diperbarui' : 'Gagal menguji provider',
+      ok ? undefined : 'error'
+    );
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
   }
 }
 
@@ -628,14 +675,14 @@ function bindHistoryToolbarOnce() {
   });
   document.getElementById('historyLoadMore')?.addEventListener('click', () => loadHistory(false));
   document.getElementById('historyExportBtn')?.addEventListener('click', async () => {
-    if (historySelected.size === 0) { showToast('Pilih minimal satu item untuk export', 'error'); return; }
+    if (historySelected.size === 0) { showToast('Pilih minimal satu item untuk diekspor', 'error'); return; }
     try {
       const ids = Array.from(historySelected);
       const md = await exportHistory(ids);
-      const r = await window.rightClickAI.saveFileDialog({ defaultName: 'rightclick-ai-export.md', content: md });
-      if (r && r.success) showToast(`Export tersimpan: ${r.filePath}`);
+      const r = await window.rightClickAI.saveFileDialog({ defaultName: 'shortcut-ai-export.md', content: md });
+      if (r && r.success) showToast(`Ekspor tersimpan: ${r.filePath}`);
     } catch (err) {
-      showToast(err.message || 'Export gagal', 'error');
+      showToast(err.message || 'Ekspor gagal', 'error');
     }
   });
   document.getElementById('historyDeleteSelectedBtn')?.addEventListener('click', async () => {
@@ -657,7 +704,7 @@ function bindHistoryToolbarOnce() {
     try {
       await clearHistory();
       historySelected.clear();
-      showToast('Semua riwayat berhasil dihapus');
+      showToast('Riwayat dihapus');
       await loadHistory(true);
     } catch (e) {
       showToast(e.message || 'Gagal menghapus riwayat', 'error');
@@ -784,7 +831,7 @@ async function loadHistory(reset = true) {
     updateHistoryCount();
   } catch (err) {
     console.error('Failed to load history:', err);
-    if (reset) historyList.innerHTML = '<div class="history-error">Failed to load history. Backend may be unavailable.</div>';
+    if (reset) historyList.innerHTML = '<div class="history-error">Gagal memuat riwayat. Coba buka ulang aplikasi.</div>';
     else showToast('Gagal memuat halaman berikutnya', 'error');
   }
 }
@@ -833,8 +880,8 @@ async function viewHistoryItem(id) {
         </div>
         <div class="history-modal-content">${mdHtml || '<em style="color:var(--text-tertiary)">(kosong)</em>'}</div>
         <div style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--border-subtle);justify-content:flex-end;flex-wrap:wrap;">
-          <button class="btn btn-ghost" id="hmCopy">Copy</button>
-          <button class="btn btn-ghost" id="hmExport">Export</button>
+          <button class="btn btn-ghost" id="hmCopy">Salin</button>
+          <button class="btn btn-ghost" id="hmExport">Ekspor</button>
           <button class="btn btn-ghost" id="hmRerun" title="Jalankan ulang aksi ini">Re-run</button>
         </div>
       </div>
@@ -847,21 +894,21 @@ async function viewHistoryItem(id) {
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
     modal.querySelector('#hmCopy').addEventListener('click', () => {
       window.rightClickAI.copyToClipboard(item.response || '');
-      showToast('Response disalin');
+      showToast('Jawaban disalin');
     });
     modal.querySelector('#hmExport').addEventListener('click', async () => {
       try {
         const md = await exportHistory([item.id]);
-        const r = await window.rightClickAI.saveFileDialog({ defaultName: `rightclick-ai-${item.id}.md`, content: md });
-        if (r && r.success) showToast(`Export tersimpan`);
-      } catch (e) { showToast(e.message || 'Export gagal', 'error'); }
+        const r = await window.rightClickAI.saveFileDialog({ defaultName: `shortcut-ai-${item.id}.md`, content: md });
+        if (r && r.success) showToast(`Ekspor tersimpan`);
+      } catch (e) { showToast(e.message || 'Ekspor gagal', 'error'); }
     });
     modal.querySelector('#hmRerun').addEventListener('click', () => {
       // Re-run via popup flow: close modal then trigger result window with same action/content.
       close();
       const content = item.content || item.content_preview || '';
       if (!content.trim()) {
-        showToast('Konten asli tidak tersedia — jalankan ulang lewat hotkey', 'error');
+        showToast('Konten asli tidak tersedia. Jalankan ulang lewat pintasan.', 'error');
         return;
       }
       window.rightClickAI.executeAction({
@@ -875,7 +922,7 @@ async function viewHistoryItem(id) {
     });
 
   } catch (err) {
-    showToast('Failed to load response', 'error');
+    showToast('Gagal memuat jawaban', 'error');
   }
 }
 
@@ -964,3 +1011,4 @@ function escapeHtml(text) {
 // Expose for inline onclick handlers
 window.setActiveProvider = setActiveProvider;
 window.saveAndUseProvider = saveAndUseProvider;
+window.testProviders = testProviders;

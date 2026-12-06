@@ -1,46 +1,47 @@
-# ⚡ shortcutAI
+# ⚡ Shortcut AI
 
-> Asisten AI yang menempel di desktop Windows. Sorot teks atau lihat layar, tekan hotkey, pilih aksi — jawaban muncul di widget mengambang, tanpa membuka browser.
+> Asisten AI yang menempel di desktop Windows. Sorot teks atau lihat layar, tekan pintasan, pilih aksi — jawaban muncul di widget mengambang, tanpa membuka browser.
 
 ![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange)
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.4.0-amber)
+![Version](https://img.shields.io/badge/Version-0.5.0-amber)
 
-Versi 0.4.0: **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime, plus **Context Capsule** — asisten yang bisa membaca window aktif saat kamu minta.
+Versi 0.5.0: penyempurnaan brand **Shortcut AI**, onboarding provider, status koneksi yang jelas, dan copy UI yang konsisten. Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
 
 ## ✨ Fitur
 
-### 🖥 Context Capsule (baru)
+### 🖥 Kapsul Layar
 
-- `Ctrl+Shift+S` → baca **window aktif** (bukan seluruh desktop)
-- UI Automation + OCR lokal + screenshot hanya jika aksi butuh
+- `Ctrl+Shift+S` → baca **jendela aktif** (bukan seluruh desktop)
+- UI Automation + OCR lokal + gambar layar hanya jika aksi butuh
 - Panel menampilkan **apa yang dia lihat** sebelum dikirim
-- Aksi: Jelaskan Layar, Ringkas, Cari Masalah, Langkah Berikutnya, Buat Balasan, Review Tampilan (vision), Tanya Layar
-- Denylist app (password manager, banking), redaksi API key/email/kartu, indikator "tidak dikirim sampai kamu pilih"
+- Aksi: Jelaskan Layar, Ringkas, Cari Masalah, Langkah Berikutnya, Buat Balasan, Review Tampilan (perlu gambar), Tanya Layar
+- Denylist aplikasi (password manager, banking), penyamaran kunci API/email/kartu, indikator "tidak dikirim sampai kamu memilih"
 
 ### 📋 Aksi AI (clipboard)
 
 - 🌐 Terjemahkan ke 14 bahasa · 📖 Jelaskan · 📝 Ringkas · ✍️ Perbaiki Tulisan
 - 🐛 Jelaskan Kode · 🔍 Review Kode · 🖼️ Jelaskan Gambar · 📄 OCR
-- 💬 Tanya AI + custom prompt dengan `{content}`, `{target_lang}`, `{user_prompt}`
+- 💬 Tanya AI + prompt kustom dengan `{content}`, `{target_lang}`, `{user_prompt}`
 
 ### 🎨 UX
 
 - Keyboard-first: `1–9` pilih aksi, `/` fokus input, `Esc` tutup
-- Auto-paste hasil ke aplikasi asal
-- Riwayat lokal dengan pencarian FTS5, export Markdown, re-run
-- Streaming + tombol stop yang benar-benar membatalkan request
-- Pin window, tray, single instance
+- Onboarding provider saat pertama kali + tombol **Tes koneksi**
+- Tempel otomatis hasil ke aplikasi asal
+- Riwayat lokal dengan pencarian FTS5, ekspor Markdown, jalankan ulang
+- Jawaban bertahap + tombol hentikan yang benar-benar membatalkan permintaan
+- Sematkan jendela, tray, single instance
 
-| Context Capsule | Popup clipboard | Hasil |
+| Kapsul Layar | Popup clipboard | Hasil |
 |---|---|---|
 | ![Screen](docs/screenshots/screen.png) | ![Popup](docs/screenshots/popup.png) | ![Result](docs/screenshots/result.png) |
 
-| Settings — Layar | Settings — Provider |
+| Pengaturan — Layar | Pengaturan — Provider |
 |---|---|
-| ![Screen settings](docs/screenshots/settings-screen.png) | ![Providers](docs/screenshots/settings-providers.png) |
+| ![Pengaturan layar](docs/screenshots/settings-screen.png) | ![Provider](docs/screenshots/settings-providers.png) |
 
 ## 🧠 AI Provider
 
@@ -53,7 +54,7 @@ Versi 0.4.0: **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat
 | OpenRouter | Cloud, BYOK | ✅ | ✅ SSE |
 | **OpenCode Go** | Cloud, BYOK | ✅ | ✅ SSE |
 
-OpenCode Go memakai endpoint OpenAI-compatible `https://opencode.ai/zen/go/v1` dengan header `x-opencode-session` otomatis. Model default: `claude-haiku-5-5` (murah, vision). Ganti model di Settings → Provider AI.
+OpenCode Go memakai endpoint OpenAI-compatible `https://opencode.ai/zen/go/v1` dengan header `x-opencode-session` otomatis. Model bawaan: `claude-haiku-5-5` (murah, vision). Ganti model di **Pengaturan → Provider AI**. Status provider dibedakan menjadi **Siap**, **Belum ada kunci**, dan **Offline**; tombol **Tes koneksi** memeriksa ulang semuanya.
 
 ## 🏗 Arsitektur
 
@@ -62,7 +63,7 @@ crates/core/       config, prompt, deteksi konten, history (SQLite+FTS5),
                    Credential Manager + DPAPI, 6 provider (HTTP + SSE/NDJSON)
 crates/context/    context engine: foreground window, UI Automation,
                    GDI capture, Windows OCR, privacy/redaction
-src-tauri/         shell Tauri: tray, 2 hotkey, window, clipboard,
+src-tauri/         shell Tauri: tray, dua pintasan, window, clipboard,
                    paste native (SendInput), command IPC
 src/               HTML/CSS/JS vanilla — tanpa bundler
 ```
@@ -84,11 +85,11 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 | Proses aplikasi (Rust) | 121.7 MB (Python saja) | **27.8–29 MB** |
 | Runtime WebView2 | Chromium Electron (tidak diukur) | 294–380 MB (1–2 renderer) |
 | Startup → tray siap | 5.4 s import backend | **0.51 s** warm · **0.72 s** first run |
-| Hotkey → popup | 369–457 ms (spawn PowerShell) | **12–20 ms** |
-| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±7 MB** |
-| Installer | — | **±2.5 MB** (NSIS) · **±4.1 MB** (MSI) |
+| Pintasan → popup | 369-457 ms (spawn PowerShell) | **12-20 ms** |
+| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±6.6 MB** |
+| Installer | - | **±2.45 MB** (NSIS) · **±3.31 MB** (MSI) |
 
-### Context Capsule (release)
+### Kapsul Layar (release)
 
 | App | Sumber | Waktu konteks |
 |---|---|---|
@@ -98,7 +99,7 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 | VS Code | OCR (Electron) | **±457 ms** |
 | Explorer | UIA | **±420 ms** |
 
-Catatan jujur: total RAM tetap didominasi WebView2 (runtime Chromium OS, sama seperti Electron). Keunggulan rewrite: startup ±10×, distribusi ±65× lebih kecil, proses Python 122 MB hilang, dan hotkey 20–30× lebih responsif. Angka bisa direproduksi dengan `scripts/benchmark.ps1` dan `cargo run -p rightclick-context --example probe`.
+Catatan jujur: total RAM tetap didominasi WebView2 (runtime Chromium OS, sama seperti Electron). Keunggulan rewrite: startup ±10×, distribusi ±65× lebih kecil, proses Python 122 MB hilang, dan pintasan 20–30× lebih responsif. Angka bisa direproduksi dengan `scripts/benchmark.ps1` dan `cargo run -p rightclick-context --example probe`.
 
 ## 🚀 Menjalankan
 
@@ -108,7 +109,7 @@ Prasyarat: **Windows 10/11** (WebView2 terpasang), **Rust 1.80+** bila build dar
 start.bat
 ```
 
-`start.bat` memakai `target\release\rightclick-ai.exe` bila ada, atau build release lebih dulu.
+`start.bat` memakai `target\release\rightclick-ai.exe` bila ada, lalu `dist\rightclick-ai.exe`, atau build release lebih dulu.
 
 Manual:
 
@@ -122,7 +123,7 @@ Development:
 dev.bat
 ```
 
-Hotkey default: `Ctrl+Shift+Q` (clipboard) dan `Ctrl+Shift+S` (layar). Global shortcut bersifat eksklusif — ganti di Settings jika bentrok.
+Pintasan bawaan: `Ctrl+Shift+Q` (clipboard) dan `Ctrl+Shift+S` (layar). Pintasan global bersifat eksklusif — ganti di Pengaturan jika bentrok.
 
 ## 📦 Build installer
 
@@ -133,8 +134,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/shortcutAI_0.4.0_x64-setup.exe
-target/release/bundle/msi/shortcutAI_0.4.0_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_0.5.0_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_0.5.0_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -143,14 +144,14 @@ target/release/bundle/msi/shortcutAI_0.4.0_x64_en-US.msi
 - **CSP ketat** dan capability minimal.
 - **Link output AI** hanya `http`, `https`, `mailto`; dibuka lewat shell OS, bukan child webview.
 - **API key** di Windows Credential Manager (DPAPI), tidak pernah ditulis ke `config.json`.
-- **Context Capsule on-demand**: tidak ada capture background; capture hanya saat hotkey; tidak ada network sampai aksi dipilih.
-- **Denylist app** + deteksi field password UIA + redaksi API key/bearer/email/kartu (Luhn).
+- **Kapsul Layar on-demand**: tidak ada tangkapan background; tangkapan hanya saat pintasan; tidak ada network sampai aksi dipilih.
+- **Denylist app** + deteksi field password UIA + penyamaran API key/bearer/email/kartu (Luhn).
 - **Prompt injection**: konteks layar dibungkus `<screen_context>` dan ditandai sebagai data tidak tepercaya; tidak bisa memicu tool otomatis.
-- **Thumbnail layar** disimpan terenkripsi DPAPI maksimal **24 jam**, lalu dihapus otomatis; tidak ikut export Markdown.
+- **Pratinjau layar** disimpan terenkripsi DPAPI maksimal **24 jam**, lalu dihapus otomatis; tidak ikut ekspor Markdown.
 
 ## 💾 Data & migrasi
 
-Semua di `~/.rightclick-ai` (override `RIGHTCLICK_AI_DATA`):
+Semua di `~/.rightclick-ai` (nama internal dipertahankan agar upgrade 0.4 → 0.5 tidak kehilangan data; override `RIGHTCLICK_AI_DATA`):
 
 | File | Kompatibilitas |
 |---|---|
@@ -160,7 +161,7 @@ Semua di `~/.rightclick-ai` (override `RIGHTCLICK_AI_DATA`):
 | Credential Manager | Target `rightclick-ai` / `provider@rightclick-ai` (UTF-16LE) |
 | `keys.json` + `.encryption_key` | Fernet lama didekripsi sekali lalu dipindah ke vault |
 
-Tidak perlu input ulang API key. Riwayat layar menyimpan teks + metadata; thumbnail terenkripsi 24 jam.
+Tidak perlu memasukkan ulang kunci API. Riwayat layar menyimpan teks + metadata; pratinjau terenkripsi 24 jam.
 
 ## 🧪 Development
 
@@ -170,7 +171,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**66 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, thumbnail 24 jam, parser streaming semua provider, system message Anthropic/Gemini, pembersihan credential yang eksplisit, dan kontrak IPC camelCase/snake_case.
+**67 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 

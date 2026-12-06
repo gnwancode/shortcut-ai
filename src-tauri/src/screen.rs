@@ -29,18 +29,18 @@ pub fn open(app: &AppHandle) {
         tracing::warn!(hwnd, "no window info for foreground window");
         let notice = json!({
             "kind": "error",
-            "message": "Tidak ada window aktif yang bisa dibaca"
+            "message": "Tidak ada jendela aktif yang bisa dibaca"
         });
         remember(app, &notice);
         windows::show_screen_capsule(app, None);
         let _ = app.emit_to(windows::SCREEN, "screen-error", notice);
         return;
     };
-    tracing::info!(pid = info.pid, app = %info.app, title = %info.title, "screen target captured");
+    tracing::info!(pid = info.pid, app = %info.app, "screen target captured");
     if info.pid == std::process::id() {
         // The capsule has focus: pressing the hotkey again closes it instead
         // of trying to read ourselves.
-        tracing::info!("foreground window belongs to shortcutAI; toggling capsule");
+        tracing::info!("foreground window belongs to Shortcut AI; toggling capsule");
         let capsule_visible = app
             .get_webview_window(windows::SCREEN)
             .and_then(|window| window.is_visible().ok())
@@ -80,7 +80,7 @@ pub fn retry(app: &AppHandle) {
     if hwnd == 0 {
         let notice = json!({
             "kind": "error",
-            "message": "Tidak ada window target untuk dicoba ulang"
+            "message": "Tidak ada jendela target untuk dicoba ulang"
         });
         remember(app, &notice);
         let _ = app.emit_to(windows::SCREEN, "screen-error", notice);
@@ -91,7 +91,7 @@ pub fn retry(app: &AppHandle) {
         _ => {
             let notice = json!({
                 "kind": "error",
-                "message": "Window target sudah tidak tersedia"
+                "message": "Jendela target sudah tidak tersedia"
             });
             remember(app, &notice);
             let _ = app.emit_to(windows::SCREEN, "screen-error", notice);

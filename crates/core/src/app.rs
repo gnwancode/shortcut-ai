@@ -279,6 +279,11 @@ impl App {
 
         let mut healthy = false;
         let mut models = Vec::new();
+        let configured = if kind == Kind::Ollama {
+            enabled
+        } else {
+            self.config.api_key(name).is_some()
+        };
 
         if enabled {
             let api_key = self.config.api_key(name);
@@ -306,6 +311,7 @@ impl App {
         ProviderStatus {
             name: name.to_string(),
             enabled,
+            configured,
             healthy,
             models,
             supports_vision: kind.supports_vision(),
@@ -343,7 +349,7 @@ impl App {
     pub fn export_markdown(&self, ids: &[i64]) -> Result<String> {
         let items = self.history.get_many(ids)?;
         if items.is_empty() {
-            return Err(Error::msg("No matching history items found"));
+            return Err(Error::msg("Tidak ada riwayat yang cocok"));
         }
         let mut out = String::from("# shortcutAI — Exported History\n");
         for item in items {

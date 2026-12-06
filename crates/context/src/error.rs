@@ -5,10 +5,10 @@ pub enum ContextError {
     #[error("aplikasi ini dikecualikan: {0}")]
     Denied(String),
 
-    #[error("tidak ada window aktif")]
+    #[error("tidak ada jendela aktif")]
     NoWindow,
 
-    #[error("window ini tidak bisa dibaca")]
+    #[error("jendela ini tidak bisa dibaca")]
     Capture,
 
     #[error("tidak ada konten yang bisa dibaca di layar")]

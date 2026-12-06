@@ -2,16 +2,23 @@
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
+use crate::state::AppState;
 use crate::windows;
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
-    let screen = MenuItem::with_id(app, "screen", "Lihat Layar", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit shortcutAI", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&screen, &settings, &quit])?;
+    let settings = app.state::<AppState>().core.config.settings();
+    let settings_item = MenuItem::with_id(app, "settings", "Pengaturan", true, None::<&str>)?;
+    let screen = MenuItem::with_id(app, "screen", "Baca Layar", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Keluar dari Shortcut AI", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&screen, &settings_item, &quit])?;
 
+    let mut tooltip = format!("Shortcut AI — {}", pretty_hotkey(&settings.hotkey));
+    if settings.screen_enabled {
+        tooltip.push_str(" / ");
+        tooltip.push_str(&pretty_hotkey(&settings.screen_hotkey));
+    }
     let icon = app
         .default_window_icon()
         .map(|image| {
@@ -20,7 +27,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .unwrap_or_else(fallback_icon);
 
     let builder = TrayIconBuilder::with_id("main")
-        .tooltip("shortcutAI — Ctrl+Shift+Q / Ctrl+Shift+S")
+        .tooltip(tooltip)
         .icon(icon)
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -42,6 +49,30 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         "tray icon created"
     );
     Ok(())
+}
+
+fn pretty_hotkey(hotkey: &str) -> String {
+    hotkey
+        .replace("CommandOrControl", "Ctrl")
+        .replace("Control", "Ctrl")
+        .replace("Command", "Ctrl")
+}
+
+pub fn update_tooltip(
+    app: &AppHandle,
+    clipboard_hotkey: &str,
+    screen_hotkey: &str,
+    screen_enabled: bool,
+) {
+    let Some(tray) = app.tray_by_id("main") else {
+        return;
+    };
+    let mut tooltip = format!("Shortcut AI — {}", pretty_hotkey(clipboard_hotkey));
+    if screen_enabled {
+        tooltip.push_str(" / ");
+        tooltip.push_str(&pretty_hotkey(screen_hotkey));
+    }
+    let _ = tray.set_tooltip(Some(tooltip));
 }
 
 /// 16×16 amber dot, used only if the bundled icon is unavailable.

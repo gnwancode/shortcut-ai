@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>shortcutAI — Settings</title>
+  <title>Shortcut AI — Pengaturan</title>
   <link rel="icon" type="image/png" href="../favicon.png" />
   <link rel="stylesheet" href="../styles/main.css" />
 </head>
@@ -11,11 +11,11 @@
   <div class="shell settings-shell">
     <header class="settings-titlebar" data-tauri-drag-region>
       <div class="settings-titlebar-left" data-tauri-drag-region>
-        <span class="settings-logo">⚡</span>
-        <span class="settings-title-text" data-tauri-drag-region>shortcutAI <span>Settings</span></span>
+        <img class="settings-logo" src="../mark.svg" alt="" aria-hidden="true" />
+        <span class="settings-title-text" data-tauri-drag-region>Shortcut <span class="brand-ai">AI</span> <span class="settings-section-label">Pengaturan</span></span>
       </div>
       <div class="settings-titlebar-controls">
-        <button id="minimizeBtn" class="wc" title="Minimize">—</button>
+        <button id="minimizeBtn" class="wc" title="Minimalkan">—</button>
         <button id="closeBtn" class="wc close" title="Tutup">✕</button>
       </div>
     </header>
@@ -25,7 +25,7 @@
         <div class="sidebar-item active" data-section="general"><span>Umum</span></div>
         <div class="sidebar-item" data-section="screen"><span>Layar</span></div>
         <div class="sidebar-item" data-section="providers"><span>Provider AI</span></div>
-        <div class="sidebar-item" data-section="prompts"><span>Custom Prompt</span></div>
+        <div class="sidebar-item" data-section="prompts"><span>Prompt Kustom</span></div>
         <div class="sidebar-item" data-section="history"><span>Riwayat</span></div>
         <div class="sidebar-item" data-section="about"><span>Tentang</span></div>
       </nav>
@@ -34,16 +34,16 @@
         <!-- ============================ GENERAL ============================ -->
         <section class="settings-section active" id="section-general">
           <h2 class="section-title">Umum</h2>
-          <p class="section-desc">Perilaku dasar aplikasi dan hotkey global.</p>
+          <p class="section-desc">Perilaku dasar aplikasi dan pintasan global.</p>
 
           <div class="form-group">
-            <label class="form-label" for="hotkeyInput">Hotkey global</label>
+            <label class="form-label" for="hotkeyInput">Pintasan global</label>
             <input id="hotkeyInput" class="input hotkey-display" readonly value="CommandOrControl+Shift+Q" />
-            <span class="form-hint">Klik lalu tekan kombinasi tombol. Minimal satu modifier (Ctrl/Alt/Shift) + satu tombol.</span>
+            <span class="form-hint">Klik lalu tekan kombinasi. Minimal satu tombol pengubah (Ctrl/Alt/Shift) + satu tombol.</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="languageSelect">Bahasa tujuan default</label>
+            <label class="form-label" for="languageSelect">Bahasa tujuan bawaan</label>
             <select id="languageSelect" class="select">
               <option value="id">Indonesia</option>
               <option value="en">English</option>
@@ -67,18 +67,18 @@
             <label class="toggle">
               <input type="checkbox" id="streamToggle" checked />
               <span class="toggle-slider"></span>
-              <span>Streaming respons</span>
+              <span>Tampilkan jawaban bertahap</span>
             </label>
-            <span class="form-hint">Tampilkan jawaban kata per kata. Nonaktifkan untuk menunggu hasil lengkap.</span>
+            <span class="form-hint">Munculkan jawaban saat sedang dibuat. Nonaktifkan untuk menunggu hasil lengkap.</span>
           </div>
 
           <div class="form-group">
             <label class="toggle">
               <input type="checkbox" id="autoPasteToggle" />
               <span class="toggle-slider"></span>
-              <span>Auto-paste hasil ke aplikasi asal</span>
+              <span>Tempel otomatis ke aplikasi asal</span>
             </label>
-            <span class="form-hint">Hasil disalin ke clipboard lalu ditempel otomatis ke window yang aktif sebelum popup dibuka.</span>
+            <span class="form-hint">Hasil disalin ke clipboard lalu ditempel otomatis ke jendela yang aktif sebelum popup dibuka.</span>
           </div>
         </section>
 
@@ -86,7 +86,7 @@
         <section class="settings-section" id="section-screen">
           <h2 class="section-title">Layar</h2>
           <p class="section-desc">
-            Context Capsule membaca window aktif hanya saat kamu menekan hotkey. Tidak ada capture
+            Kapsul Layar membaca jendela aktif hanya saat kamu menekan pintasan. Tidak ada tangkapan
             di background, dan tidak ada data yang dikirim sampai kamu memilih aksi.
           </p>
 
@@ -94,17 +94,17 @@
             <label class="toggle">
               <input type="checkbox" id="screenEnabled" checked />
               <span class="toggle-slider"></span>
-              <span>Aktifkan Context Capsule</span>
+              <span>Aktifkan Kapsul Layar</span>
             </label>
-            <span class="form-hint">Hotkey layar tidak didaftarkan saat mode ini nonaktif.</span>
+            <span class="form-hint">Pintasan layar tidak didaftarkan saat mode ini nonaktif.</span>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="screenHotkeyInput">Hotkey layar</label>
+            <label class="form-label" for="screenHotkeyInput">Pintasan layar</label>
             <input id="screenHotkeyInput" class="input hotkey-display" readonly value="CommandOrControl+Shift+S" />
             <span class="form-hint">
-              Global shortcut bersifat eksklusif: kombinasi ini diambil alih dari aplikasi lain.
-              Ctrl+Shift+S adalah Save As di banyak app — ganti bila mengganggu.
+              Pintasan ini bersifat global dan eksklusif — kombinasinya tidak bisa dipakai aplikasi
+              lain. Ctrl+Shift+S adalah Save As di banyak aplikasi; ganti bila mengganggu.
             </span>
           </div>
 
@@ -112,10 +112,10 @@
             <label class="toggle">
               <input type="checkbox" id="storeScreenThumb" checked />
               <span class="toggle-slider"></span>
-              <span>Simpan thumbnail 24 jam (terenkripsi)</span>
+              <span>Simpan pratinjau layar 24 jam (terenkripsi)</span>
             </label>
             <span class="form-hint">
-              Thumbnail disimpan lokal dengan DPAPI dan dihapus otomatis setelah 24 jam.
+              Pratinjau disimpan lokal dengan DPAPI dan dihapus otomatis setelah 24 jam.
               Teks konteks tetap tersimpan di riwayat.
             </span>
           </div>
@@ -124,19 +124,19 @@
             <label class="toggle">
               <input type="checkbox" id="redactSensitive" checked />
               <span class="toggle-slider"></span>
-              <span>Redaksi data sensitif</span>
+              <span>Samarkan data sensitif</span>
             </label>
             <span class="form-hint">
-              API key, bearer token, email, dan nomor kartu diganti sebelum dikirim ke model.
+              Kunci API, token, email, dan nomor kartu disamarkan sebelum dikirim ke model.
             </span>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="screenDenylist">Aplikasi yang dikecualikan</label>
+            <label class="form-label" for="screenDenylist">Aplikasi yang tidak dibaca</label>
             <textarea id="screenDenylist" class="input" placeholder="keepass.exe&#10;1password.exe" spellcheck="false"></textarea>
             <span class="form-hint">
-              Satu nama proses per baris. Password manager dan layar login sudah dikecualikan
-              secara default.
+              Satu nama proses per baris, mis. keepass.exe. Password manager dan layar login sudah
+              dikecualikan secara bawaan.
             </span>
           </div>
         </section>
@@ -146,8 +146,9 @@
           <h2 class="section-title">Provider AI</h2>
           <p class="section-desc">
             Kunci API disimpan di Windows Credential Manager, bukan di file konfigurasi.
-            Klik <strong>Save &amp; Use</strong> untuk mengaktifkan provider.
+            Klik <strong>Simpan &amp; Pakai</strong> untuk mengaktifkan provider.
           </p>
+          <button id="testProviders" class="btn btn-ghost provider-refresh" onclick="testProviders()">Tes koneksi</button>
 
           <div class="provider-grid">
             <article class="provider-card" id="card-ollama">
@@ -155,7 +156,7 @@
                 <span class="provider-icon">OL</span>
                 <div class="provider-info">
                   <div class="provider-name">Ollama</div>
-                  <div class="provider-type">Local · gratis</div>
+                  <div class="provider-type">Lokal · gratis</div>
                 </div>
                 <div class="provider-status"><span class="badge" id="status-ollama">Memeriksa…</span></div>
               </div>
@@ -170,7 +171,7 @@
                     <option value="llama3.2">llama3.2</option>
                   </select>
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('ollama')">Save &amp; Use Ollama</button>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('ollama')">Simpan &amp; Pakai Ollama</button>
               </div>
             </article>
 
@@ -179,9 +180,9 @@
                 <span class="provider-icon">OA</span>
                 <div class="provider-info">
                   <div class="provider-name">OpenAI</div>
-                  <div class="provider-type">Cloud · BYOK</div>
+                  <div class="provider-type">Cloud · kunci API sendiri</div>
                 </div>
-                <div class="provider-status"><span class="badge" id="status-openai">Tidak dikonfigurasi</span></div>
+                <div class="provider-status"><span class="badge" id="status-openai">Belum ada kunci</span></div>
               </div>
               <div class="provider-fields">
                 <div class="form-group">
@@ -189,10 +190,10 @@
                   <input id="openai-key" class="input" placeholder="sk-…" spellcheck="false" autocomplete="off" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="openai-model">Model default</label>
+                  <label class="form-label" for="openai-model">Model bawaan</label>
                   <input id="openai-model" class="input" value="gpt-4o-mini" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openai')">Save &amp; Use</button>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openai')">Simpan &amp; Pakai</button>
               </div>
             </article>
 
@@ -201,9 +202,9 @@
                 <span class="provider-icon">GM</span>
                 <div class="provider-info">
                   <div class="provider-name">Google Gemini</div>
-                  <div class="provider-type">Cloud · BYOK</div>
+                  <div class="provider-type">Cloud · kunci API sendiri</div>
                 </div>
-                <div class="provider-status"><span class="badge" id="status-gemini">Tidak dikonfigurasi</span></div>
+                <div class="provider-status"><span class="badge" id="status-gemini">Belum ada kunci</span></div>
               </div>
               <div class="provider-fields">
                 <div class="form-group">
@@ -211,10 +212,10 @@
                   <input id="gemini-key" class="input" placeholder="AIza…" spellcheck="false" autocomplete="off" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="gemini-model">Model default</label>
+                  <label class="form-label" for="gemini-model">Model bawaan</label>
                   <input id="gemini-model" class="input" value="gemini-2.5-flash" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('gemini')">Save &amp; Use</button>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('gemini')">Simpan &amp; Pakai</button>
               </div>
             </article>
 
@@ -223,9 +224,9 @@
                 <span class="provider-icon">AN</span>
                 <div class="provider-info">
                   <div class="provider-name">Anthropic</div>
-                  <div class="provider-type">Cloud · BYOK</div>
+                  <div class="provider-type">Cloud · kunci API sendiri</div>
                 </div>
-                <div class="provider-status"><span class="badge" id="status-anthropic">Tidak dikonfigurasi</span></div>
+                <div class="provider-status"><span class="badge" id="status-anthropic">Belum ada kunci</span></div>
               </div>
               <div class="provider-fields">
                 <div class="form-group">
@@ -233,10 +234,10 @@
                   <input id="anthropic-key" class="input" placeholder="sk-ant-…" spellcheck="false" autocomplete="off" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="anthropic-model">Model default</label>
+                  <label class="form-label" for="anthropic-model">Model bawaan</label>
                   <input id="anthropic-model" class="input" value="claude-sonnet-4-20250514" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('anthropic')">Save &amp; Use</button>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('anthropic')">Simpan &amp; Pakai</button>
               </div>
             </article>
 
@@ -245,9 +246,9 @@
                 <span class="provider-icon">OR</span>
                 <div class="provider-info">
                   <div class="provider-name">OpenRouter</div>
-                  <div class="provider-type">Cloud · ratusan model</div>
+                  <div class="provider-type">Cloud · kunci API sendiri · ratusan model</div>
                 </div>
-                <div class="provider-status"><span class="badge" id="status-openrouter">Tidak dikonfigurasi</span></div>
+                <div class="provider-status"><span class="badge" id="status-openrouter">Belum ada kunci</span></div>
               </div>
               <div class="provider-fields">
                 <div class="form-group">
@@ -255,10 +256,10 @@
                   <input id="openrouter-key" class="input" placeholder="sk-or-…" spellcheck="false" autocomplete="off" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="openrouter-model">Model default</label>
+                  <label class="form-label" for="openrouter-model">Model bawaan</label>
                   <input id="openrouter-model" class="input" value="meta-llama/llama-3.3-70b-instruct" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openrouter')">Save &amp; Use</button>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openrouter')">Simpan &amp; Pakai</button>
               </div>
             </article>
 
@@ -267,9 +268,9 @@
                 <span class="provider-icon">OC</span>
                 <div class="provider-info">
                   <div class="provider-name">OpenCode Go</div>
-                  <div class="provider-type">Cloud · BYOK · vision</div>
+                  <div class="provider-type">Cloud · kunci API sendiri · vision (tergantung model)</div>
                 </div>
-                <div class="provider-status"><span class="badge" id="status-opencode">Tidak dikonfigurasi</span></div>
+                <div class="provider-status"><span class="badge" id="status-opencode">Belum ada kunci</span></div>
               </div>
               <div class="provider-fields">
                 <div class="form-group">
@@ -277,10 +278,11 @@
                   <input id="opencode-key" class="input" placeholder="oc_sk_…" spellcheck="false" autocomplete="off" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="opencode-model">Model default</label>
-                  <input id="opencode-model" class="input" value="claude-haiku-5-5" spellcheck="false" />
+                  <label class="form-label" for="opencode-model">Model bawaan</label>
+                  <input id="opencode-model" class="input" value="claude-haiku-5-5" list="opencode-models" spellcheck="false" />
+                  <datalist id="opencode-models"></datalist>
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('opencode')">Save &amp; Use</button>
+                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('opencode')">Simpan &amp; Pakai</button>
               </div>
             </article>
           </div>
@@ -288,7 +290,7 @@
 
         <!-- ============================ PROMPTS ============================ -->
         <section class="settings-section" id="section-prompts">
-          <h2 class="section-title">Custom Prompt</h2>
+          <h2 class="section-title">Prompt Kustom</h2>
           <p class="section-desc">
             Setiap prompt menjadi satu aksi di popup. Gunakan <code>{content}</code> untuk teks yang disorot,
             <code>{target_lang}</code> untuk bahasa tujuan, dan <code>{user_prompt}</code> untuk input bebas.
@@ -304,7 +306,7 @@
         <!-- ============================ HISTORY ============================ -->
         <section class="settings-section" id="section-history">
           <h2 class="section-title">Riwayat</h2>
-          <p class="section-desc">Semua interaksi tersimpan lokal di SQLite dan bisa dicari.</p>
+          <p class="section-desc">Semua interaksi tersimpan lokal dan bisa dicari.</p>
 
           <div class="history-toolbar">
             <input id="historySearch" class="input" placeholder="Cari riwayat…" autocomplete="off" />
@@ -318,7 +320,7 @@
           </div>
 
           <div class="history-toolbar">
-            <button id="historyExportBtn" class="btn btn-ghost">Export terpilih</button>
+            <button id="historyExportBtn" class="btn btn-ghost">Ekspor terpilih</button>
             <button id="historyDeleteSelectedBtn" class="btn btn-ghost">Hapus terpilih</button>
             <button id="historyClearAllBtn" class="btn btn-ghost">Hapus semua</button>
           </div>
@@ -335,15 +337,19 @@
           <p class="section-desc">AI assistant ringan untuk Windows, ditulis dalam Rust.</p>
 
           <div class="about-card">
-            <span class="about-logo">⚡</span>
+            <img class="about-logo" src="../mark.svg" alt="" aria-hidden="true" />
             <div>
-              <div class="about-name">shortcutAI</div>
-              <div class="about-version">Versi 0.4.0 · Rust + Tauri · MIT License</div>
+              <div class="about-name">Shortcut <span class="brand-ai">AI</span></div>
+              <div class="about-version">Versi 0.5.0 · Rust + Tauri · Lisensi MIT</div>
               <div class="about-desc">
-                Sorot teks, tekan <span id="aboutHotkey">Ctrl+Shift+Q</span>, pilih aksi. Semua data
-                tersimpan lokal di <code>~/.rightclick-ai</code>.
+                Sorot teks, tekan <span id="aboutHotkey">Ctrl+Shift+Q</span>, atau baca layar dengan
+                <span id="aboutScreenHotkey">Ctrl+Shift+S</span>. Riwayat dan pengaturan tersimpan
+                lokal; konten hanya dikirim ke provider saat kamu memilih aksi.
               </div>
             </div>
+          </div>
+          <div class="about-actions">
+            <button id="openDataDir" class="btn btn-ghost">Buka folder data</button>
           </div>
         </section>
       </main>

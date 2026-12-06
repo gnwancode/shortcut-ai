@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Shortcut AI">
+  <rect x="48" y="48" width="928" height="928" rx="210" fill="#171717" stroke="#2a2a2a" stroke-width="10"/>
+  <g stroke="#fafafa" stroke-opacity="0.24" stroke-width="12" stroke-linecap="round">
+    <path d="M170 325 V170 H325"/>
+    <path d="M699 170 H854 V325"/>
+    <path d="M170 699 V854 H325"/>
+    <path d="M854 699 V854 H699"/>
+  </g>
+  <path d="M620 190 L380 570 H520 L430 840 L680 440 H540 Z" fill="#f5a524"/>
+</svg>

@@ -1,4 +1,4 @@
-//! shortcutAI — Tauri application shell.
+//! Shortcut AI - Tauri application shell.
 
 mod clipboard;
 mod commands;
@@ -61,6 +61,10 @@ pub fn register_hotkeys(
                 }
             }
         }
+    }
+
+    if ok {
+        tray::update_tooltip(app, clipboard_hotkey, screen_hotkey, screen_enabled);
     }
 
     ok
@@ -137,7 +141,7 @@ pub fn run() {
             commands::minimize_window,
             commands::toggle_pin,
             commands::open_settings,
-            commands::update_hotkey,
+            commands::open_data_dir,
             commands::get_history,
             commands::search_history,
             commands::get_history_item,
@@ -147,7 +151,7 @@ pub fn run() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
-            tracing::info!(version = env!("CARGO_PKG_VERSION"), "shortcutAI starting");
+            tracing::info!(version = env!("CARGO_PKG_VERSION"), "Shortcut AI starting");
 
             windows::create_popup(&handle)?;
             tray::create(&handle)?;
@@ -194,5 +198,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running shortcutAI");
+        .expect("error while running Shortcut AI");
 }
