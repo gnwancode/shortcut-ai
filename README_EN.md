@@ -6,9 +6,9 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.5.0-amber)
+![Version](https://img.shields.io/badge/Version-0.5.1-amber)
 
-Version 0.5.0 polishes the **Shortcut AI** brand, adds provider onboarding, clearer connection states, and consistent UI copy. The foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
+Version 0.5.1 polishes the **Shortcut AI** brand, adds provider onboarding, clearer connection states, and consistent UI copy. The 0.5.1 patch fixes the capsule layout, result scrolling, and provider deep-links. The foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
 
 ## Features
 
@@ -101,7 +101,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_0.5.0_x64-setup.exe` and `.../msi/Shortcut AI_0.5.0_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_0.5.1_x64-setup.exe` and `.../msi/Shortcut AI_0.5.1_x64_en-US.msi`.
 
 ## Security
 

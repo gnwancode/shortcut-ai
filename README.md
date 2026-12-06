@@ -6,9 +6,9 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.5.0-amber)
+![Version](https://img.shields.io/badge/Version-0.5.1-amber)
 
-Versi 0.5.0: penyempurnaan brand **Shortcut AI**, onboarding provider, status koneksi yang jelas, dan copy UI yang konsisten. Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
+Versi 0.5.1: penyempurnaan brand **Shortcut AI**, onboarding provider, status koneksi yang jelas, dan copy UI yang konsisten. Patch 0.5.1 merapikan layout Kapsul Layar, scroll hasil, dan deep-link ke Provider AI. Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
 
 ## ✨ Fitur
 
@@ -17,7 +17,7 @@ Versi 0.5.0: penyempurnaan brand **Shortcut AI**, onboarding provider, status ko
 - `Ctrl+Shift+S` → baca **jendela aktif** (bukan seluruh desktop)
 - UI Automation + OCR lokal + gambar layar hanya jika aksi butuh
 - Panel menampilkan **apa yang dia lihat** sebelum dikirim
-- Aksi: Jelaskan Layar, Ringkas, Cari Masalah, Langkah Berikutnya, Buat Balasan, Review Tampilan (perlu gambar), Tanya Layar
+- Aksi: Jelaskan Layar, Ringkas, Cari Masalah, Saran Tindakan, Buat Balasan, Review Tampilan (perlu gambar), Tanya Layar
 - Denylist aplikasi (password manager, banking), penyamaran kunci API/email/kartu, indikator "tidak dikirim sampai kamu memilih"
 
 ### 📋 Aksi AI (clipboard)
@@ -134,8 +134,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_0.5.0_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_0.5.0_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_0.5.1_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_0.5.1_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan

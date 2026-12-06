@@ -141,6 +141,7 @@ pub fn run() {
             commands::minimize_window,
             commands::toggle_pin,
             commands::open_settings,
+            commands::get_settings_section,
             commands::open_data_dir,
             commands::get_history,
             commands::search_history,

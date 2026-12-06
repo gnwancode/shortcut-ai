@@ -27,7 +27,7 @@ const ACTION_META = {
   screen_explain: { icon: '\u{1F5A5}\uFE0F', name: 'Jelaskan Layar' },
   screen_summarize: { icon: '\u{1F4DD}', name: 'Ringkas Layar' },
   screen_troubleshoot: { icon: '\u{1F6E0}\uFE0F', name: 'Cari Masalah' },
-  screen_next: { icon: '\u27A1\uFE0F', name: 'Langkah Berikutnya' },
+  screen_next: { icon: '\u27A1\uFE0F', name: 'Saran Tindakan' },
   screen_reply: { icon: '\u{1F4AC}', name: 'Buat Balasan' },
   screen_ui_review: { icon: '\u{1F3A8}', name: 'Review Tampilan' },
   screen_ask: { icon: '\u2753', name: 'Tanya Layar' },
@@ -40,6 +40,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (e) {
     console.error('API init failed:', e);
   }
+
+  window.rightClickAI.onSettingsSection?.((section) => {
+    if (section) switchSection(section);
+  });
 
   // Window controls
   document.getElementById('closeBtn').addEventListener('click', () => {
@@ -67,6 +71,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Load settings with retry (backend might not be ready yet)
   await loadSettingsWithRetry(5);
+
+  try {
+    const requestedSection = await window.rightClickAI.getSettingsSection?.();
+    if (requestedSection) switchSection(requestedSection);
+  } catch (_) {
+    /* default to Umum */
+  }
   
   bindPromptModalOnce();
   try {
