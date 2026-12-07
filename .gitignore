@@ -54,3 +54,6 @@ android/*.jks
 
 # Graph analysis
 graphify-out/
+
+# Playwright MCP artifacts
+.playwright-mcp/
