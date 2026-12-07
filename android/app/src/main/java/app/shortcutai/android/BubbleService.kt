@@ -394,7 +394,7 @@ class BubbleService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.CENTER
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
         }
         windowManager.addView(card, params)
         panel = card
@@ -448,9 +448,17 @@ class BubbleService : Service() {
         panel?.visibility = View.INVISIBLE
         delay(180)
 
-        val bitmap = withContext(Dispatchers.IO) { readLatestBitmap(reader) }
-        bubble?.visibility = View.VISIBLE
-        if (wasPanelVisible) panel?.visibility = View.VISIBLE
+        val bitmap = try {
+            withContext(Dispatchers.IO) { readLatestBitmap(reader) }
+        } finally {
+            // Keep the bubble hidden while the panel is open; otherwise it
+            // overlaps the panel in the top-right corner.
+            if (wasPanelVisible) {
+                panel?.visibility = View.VISIBLE
+            } else {
+                bubble?.visibility = View.VISIBLE
+            }
+        }
 
         return try {
             withContext(Dispatchers.IO) {
@@ -557,9 +565,16 @@ class BubbleService : Service() {
     }
 
     private fun showResult(text: String) {
-        resultText?.text = text
+        resultText?.text = plainText(text)
         resultScroll?.visibility = View.VISIBLE
     }
+
+    /** Light Markdown cleanup so a TextView does not show raw ** markers. */
+    private fun plainText(value: String): String = value
+        .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
+        .replace(Regex("__(.+?)__"), "$1")
+        .replace(Regex("`([^`]+)`"), "$1")
+        .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
 
     private fun setStatus(text: String) {
         statusText?.text = text
