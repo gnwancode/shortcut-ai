@@ -103,6 +103,7 @@ pub fn capture_window(hwnd: isize, rect: (i32, i32, i32, i32)) -> Option<Capture
     }
 }
 
+#[allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 unsafe fn read_bitmap(
     memory_dc: *mut c_void,
     bitmap: *mut c_void,
