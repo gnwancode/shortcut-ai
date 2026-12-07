@@ -98,8 +98,8 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 | Runtime WebView2 | Chromium Electron (tidak diukur) | 294–380 MB (1–2 renderer) |
 | Startup → tray siap | 5.4 s import backend | **0.51 s** warm · **0.72 s** first run |
 | Pintasan → popup | 369-457 ms (spawn PowerShell) | **12-20 ms** |
-| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±8.2 MB** |
-| Installer | - | **±2.99 MB** (NSIS) · **±5.57 MB** (MSI) |
+| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±8.0 MB** |
+| Installer | - | **±3.10 MB** (NSIS) · **±4.13 MB** (MSI) |
 
 ### Kapsul Layar (release)
 
