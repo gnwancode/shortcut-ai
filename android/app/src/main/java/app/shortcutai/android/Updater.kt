@@ -32,50 +32,32 @@ object Updater {
         .build()
 
     suspend fun check(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
+        // The GitHub REST API is rate-limited (HTTP 403 on shared carrier IPs).
+        // The Atom feed is static and includes prereleases, so use it instead.
         val request = Request.Builder()
-            .url("https://api.github.com/repos/$REPO/releases?per_page=20")
-            .header("Accept", "application/vnd.github+json")
+            .url("https://github.com/$REPO/releases.atom")
             .header("User-Agent", "shortcut-ai-android")
             .build()
-        val raw = client.newCall(request).execute().use { response ->
+        val xml = client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("GitHub HTTP ${response.code}")
             response.body?.string().orEmpty()
         }
-        val releases = JSONArray(raw)
         val current = currentVersion(context)
-        for (i in 0 until releases.length()) {
-            val release = releases.optJSONObject(i) ?: continue
-            if (release.optBoolean("draft")) continue
-            val tag = release.optString("tag_name")
-            if (!tag.startsWith("android-v")) continue
-            val version = tag.removePrefix("android-v")
-            if (!isNewer(version, current)) continue
-            val assets = release.optJSONArray("assets") ?: continue
-            var apkName = ""
-            var apkUrl = ""
-            var checksumUrl: String? = null
-            for (j in 0 until assets.length()) {
-                val asset = assets.optJSONObject(j) ?: continue
-                val name = asset.optString("name")
-                if (name.endsWith(".apk")) {
-                    apkName = name
-                    apkUrl = asset.optString("browser_download_url")
-                }
-                if (name == "SHA256SUMS.txt") {
-                    checksumUrl = asset.optString("browser_download_url")
-                }
-            }
-            if (apkUrl.isNotBlank()) {
-                return@withContext UpdateInfo(
-                    version = version,
-                    apkName = apkName,
-                    apkUrl = apkUrl,
-                    checksumUrl = checksumUrl,
-                    notes = release.optString("body").take(600)
-                )
-            }
-        }
-        null
+        val versions = Regex("""releases/tag/android-v([0-9]+(?:\.[0-9]+)*)""")
+            .findAll(xml)
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
+        val version = versions.firstOrNull { isNewer(it, current) } ?: return@withContext null
+        val tag = "android-v$version"
+        val apkName = "shortcut-ai-android-$version.apk"
+        return@withContext UpdateInfo(
+            version = version,
+            apkName = apkName,
+            apkUrl = "https://github.com/$REPO/releases/download/$tag/$apkName",
+            checksumUrl = "https://github.com/$REPO/releases/download/$tag/SHA256SUMS.txt",
+            notes = ""
+        )
     }
 
     suspend fun downloadAndInstall(
