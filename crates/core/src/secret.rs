@@ -3,10 +3,11 @@
 //! Windows: Credential Manager via `CredReadW`/`CredWriteW`, matching the
 //! naming and encoding used by Python's `keyring` (`WinVaultKeyring`):
 //!
-//! * target `rightclick-ai` holds the first provider, with `UserName` = provider
-//! * target `provider@rightclick-ai` is used when the first name is taken
+//! * target `shortcut-ai` holds the first provider, with `UserName` = provider
+//! * target `provider@shortcut-ai` is used when the first name is taken
 //! * the blob is UTF-16LE with a BOM (Python's `str.encode("utf-16")`)
 //!
+//! v1.0 moves the legacy `rightclick-ai` entries to `shortcut-ai` once.
 //! The legacy Fernet store (`keys.json` + `.encryption_key`) is read once so
 //! existing users never have to re-enter an API key.
 
@@ -16,7 +17,16 @@ use std::sync::OnceLock;
 
 use crate::paths::AppPaths;
 
-const SERVICE: &str = "rightclick-ai";
+const SERVICE: &str = "shortcut-ai";
+const LEGACY_SERVICE: &str = "rightclick-ai";
+const LEGACY_PROVIDERS: [&str; 6] = [
+    "openai",
+    "gemini",
+    "anthropic",
+    "openrouter",
+    "opencode",
+    "ollama",
+];
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 
@@ -50,6 +60,33 @@ pub fn write_scoped(service: &str, provider: &str, secret: &str) -> bool {
 #[doc(hidden)]
 pub fn delete_scoped(service: &str, provider: &str) -> bool {
     platform::delete(service, provider)
+}
+
+/// Move provider keys from the old service name to the new one. Runs once per
+/// launch and is cheap (six CredRead calls).
+pub fn migrate_legacy() {
+    migrate_between(LEGACY_SERVICE, SERVICE);
+}
+
+fn migrate_between(old_service: &str, new_service: &str) {
+    let mut moved = 0usize;
+    for provider in LEGACY_PROVIDERS {
+        let Some(secret) = platform::read(old_service, provider) else {
+            continue;
+        };
+        let stored = if platform::read(new_service, provider).is_some() {
+            true
+        } else {
+            platform::write(new_service, provider, &secret)
+        };
+        if stored {
+            let _ = platform::delete(old_service, provider);
+            moved += 1;
+        }
+    }
+    if moved > 0 {
+        tracing::info!(moved, "migrated provider credentials");
+    }
 }
 
 /// Decrypt a key left behind by the Python Fernet fallback, if any.
@@ -342,5 +379,26 @@ mod platform {
         let mut map = load();
         map.remove(&format!("{provider}@{service}"));
         save(&map)
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_legacy_credentials() {
+        let tag = std::process::id();
+        let old = format!("shortcut-ai-test-old-{tag}");
+        let new = format!("shortcut-ai-test-new-{tag}");
+        let _ = delete_scoped(&old, "openai");
+        let _ = delete_scoped(&new, "openai");
+
+        assert!(write_scoped(&old, "openai", "sk-test-123"));
+        migrate_between(&old, &new);
+
+        assert_eq!(read_scoped(&new, "openai").as_deref(), Some("sk-test-123"));
+        assert!(read_scoped(&old, "openai").is_none());
+        let _ = delete_scoped(&new, "openai");
     }
 }

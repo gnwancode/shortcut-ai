@@ -41,6 +41,7 @@ pub struct App {
 impl App {
     pub fn init(paths: AppPaths) -> Result<Self> {
         secret::init(paths.data_dir.clone());
+        secret::migrate_legacy();
         let config = ConfigStore::load(paths.clone())?;
 
         let history = match History::open(&paths.history()) {

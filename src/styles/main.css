@@ -1844,6 +1844,19 @@ textarea.input::placeholder {
   margin-top: 14px;
 }
 
+.update-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.update-status {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
 .about-version {
   font-size: 11px;
   color: var(--text-tertiary);

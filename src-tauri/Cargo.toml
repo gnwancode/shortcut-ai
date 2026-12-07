@@ -1,5 +1,5 @@
 [package]
-name = "rightclick-ai"
+name = "shortcut-ai"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ authors.workspace = true
 description = "Shortcut AI - AI assistant for Windows clipboard and screen context"
 
 [lib]
-name = "rightclick_ai_lib"
+name = "shortcut_ai_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -29,8 +29,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 base64 = "0.23.1"
-rightclick-context = { version = "0.7.0", path = "../crates/context" }
+rightclick-context = { version = "1.0.0", path = "../crates/context" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [

@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, rust-rewrite]
+    branches: [main]
   pull_request:
 
 jobs:
@@ -27,4 +27,4 @@ jobs:
         run: cargo test --workspace
 
       - name: Release build
-        run: cargo build --release -p rightclick-ai
+        run: cargo build --release -p shortcut-ai

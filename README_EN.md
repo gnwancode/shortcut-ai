@@ -6,12 +6,12 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-0.7.0-amber)
+![Version](https://img.shields.io/badge/Version-1.0.0-amber)
 
-Version 0.7.0 adds **Copy screen text**, **Translate Screen**, clearer provider
-error messages, and **token & cost** reporting in the result window when the provider reports it. The
-foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node
-at runtime.
+Version 1.0.0 is the stable release: **signed updates** from GitHub
+Releases, an **internal rename** to `shortcut-ai.exe` / `~/.shortcut-ai` with
+automatic migration, plus every 0.7 feature. The foundation stays **Rust + Tauri
+2**, with no local HTTP server and no Python/Node at runtime.
 
 > **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > NSIS/MSI installers and a portable exe. Windows builds are unsigned, so
@@ -54,6 +54,7 @@ crates/context/    screen context: foreground window, UI Automation,
 src-tauri/         Tauri shell: tray, two hotkeys, windows, clipboard,
                    native paste (SendInput), IPC commands
 src/               vanilla HTML/CSS/JS — no bundler
+android/           sideload Android app (Kotlin + Compose + ML Kit)
 ```
 
 No TCP listener: the renderer calls Rust through Tauri IPC. No port, token file, CORS or `/docs`.
@@ -75,7 +76,7 @@ Capture uses `BitBlt` (reliable for Chromium/GPU) with a `PrintWindow` fallback;
 | Startup → tray ready | 5.4 s backend import | **0.51 s** warm · **0.72 s** first run |
 | Hotkey → popup | 369–457 ms (PowerShell spawn) | **12–20 ms** |
 | Runtime deps | 103 MB venv + 292 MB node_modules | **~6.6 MB binary** |
-| Installer | — | **~2.46 MB** (NSIS) · **~3.33 MB** (MSI) |
+| Installer | — | **~2.99 MB** (NSIS) · **~5.57 MB** (MSI) |
 
 ### Context Capsule (release)
 
@@ -95,9 +96,9 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut AI_0.7.0_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut AI_0.7.0_x64_en-US.msi` | MSI installer for managed deployment |
-| `shortcut-ai_0.7.0_x64-portable.zip` | Portable, extract and run |
+| `Shortcut AI_1.0.0_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut AI_1.0.0_x64_en-US.msi` | MSI installer for managed deployment |
+| `shortcut-ai_1.0.0_x64-portable.zip` | Portable, extract and run |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
 **"Windows protected your PC"**:
@@ -119,7 +120,7 @@ start.bat
 Manual:
 
 ```bash
-cargo run --release -p rightclick-ai
+cargo run --release -p shortcut-ai
 ```
 
 Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global shortcuts are exclusive — change them in Settings if they conflict.
@@ -130,7 +131,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_0.7.0_x64-setup.exe` and `.../msi/Shortcut AI_0.7.0_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_1.0.0_x64-setup.exe` and `.../msi/Shortcut AI_1.0.0_x64_en-US.msi`.
 
 ## Security
 
@@ -138,6 +139,7 @@ Outputs `target/release/bundle/nsis/Shortcut AI_0.7.0_x64-setup.exe` and `.../ms
 - Strict CSP and a minimal capability set.
 - AI output links are limited to `http`, `https`, `mailto` and opened by the OS shell.
 - API keys live in the **Windows Credential Manager** (DPAPI), never in `config.json`.
+- **Signed updates**: artifacts are verified against the minisign public key embedded in the app; build checksums are still published.
 - **On-demand screen capture**: no background capture, no network until an action is chosen.
 - **App denylist** + UIA password-field detection + API key/bearer/email/card redaction (Luhn).
 - **Prompt injection**: screen content is wrapped in `<screen_context>` and marked as untrusted data; it cannot trigger tools automatically.
@@ -145,8 +147,11 @@ Outputs `target/release/bundle/nsis/Shortcut AI_0.7.0_x64-setup.exe` and `.../ms
 
 ## Data & migration
 
-Everything stays in `~/.rightclick-ai` (the internal name is kept so the 0.4 → 0.5 upgrade does not lose data; override with `RIGHTCLICK_AI_DATA`).
-`config.json` keeps the old shape plus the new screen fields; `custom_prompts.json` gains seven screen actions; `history.db` adds `source/app/title/url` and a `screen_thumbs` table. Existing API keys are read from the Credential Manager targets written by Python `keyring`, with a one-time Fernet migration.
+Everything stays in `~/.shortcut-ai` (v1.0 moves `~/.rightclick-ai` automatically; override with `SHORTCUT_AI_DATA`, the legacy `RIGHTCLICK_AI_DATA` is still read).
+`config.json` keeps the old shape plus the new screen fields; `custom_prompts.json` gains eight screen actions; `history.db` adds `source/app/title/url` and a `screen_thumbs` table. Existing API keys move from the old `rightclick-ai` Credential Manager targets to `shortcut-ai` once, with a one-time Fernet migration for the Python store.
+
+If the old folder cannot be moved, v1.0 copies the files and leaves the old
+folder as a backup. The legacy `RIGHTCLICK_AI_LOG` variable is still read.
 
 ## Development
 
@@ -156,7 +161,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**70 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**72 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 
@@ -165,6 +170,12 @@ cargo run -p rightclick-context --example probe -- --title Notepad
 ```
 
 Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.md).
+
+## Android (v1.1, sideload)
+
+Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
+limits and build steps are in [android/README.md](android/README.md). The signed
+APK is published through the `android-v1.1.0` release.
 
 ## Legacy
 

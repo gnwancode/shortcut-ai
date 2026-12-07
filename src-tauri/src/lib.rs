@@ -7,6 +7,7 @@ mod platform;
 mod screen;
 mod state;
 mod tray;
+mod update;
 mod windows;
 
 use std::str::FromStr;
@@ -98,6 +99,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
@@ -156,6 +158,7 @@ pub fn run() {
             commands::get_settings_section,
             commands::open_data_dir,
             commands::clear_screen_thumbs,
+            update::check_and_install_update,
             commands::get_history,
             commands::search_history,
             commands::get_history_item,
