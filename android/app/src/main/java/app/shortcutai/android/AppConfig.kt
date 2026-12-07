@@ -40,6 +40,29 @@ object AppConfig {
 
     fun setApiKey(context: Context, value: String) = SecureStore.save(context, value.trim())
 
+    fun provider(context: Context): String =
+        prefs(context).getString("provider", Api.PROVIDER_OPENAI)?.trim().orEmpty()
+            .ifBlank { Api.PROVIDER_OPENAI }
+
+    fun setProvider(context: Context, value: String) {
+        prefs(context).edit().putString("provider", value.trim()).apply()
+    }
+
+    fun incognito(context: Context): Boolean =
+        prefs(context).getBoolean("incognito", false)
+
+    fun setIncognito(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("incognito", value).apply()
+    }
+
+    /** Presets used when the user switches provider. */
+    fun preset(provider: String): Pair<String, String> = when (provider) {
+        Api.PROVIDER_ANTHROPIC -> "https://api.anthropic.com" to "claude-3-5-sonnet-latest"
+        Api.PROVIDER_GEMINI ->
+            "https://generativelanguage.googleapis.com/v1beta" to "gemini-2.0-flash"
+        else -> DEFAULT_BASE_URL to DEFAULT_MODEL
+    }
+
     fun isConfigured(context: Context): Boolean = apiKey(context).isNotBlank()
 
     fun requiresOpenCodeSession(context: Context): Boolean =
