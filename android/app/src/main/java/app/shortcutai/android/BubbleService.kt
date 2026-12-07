@@ -572,8 +572,6 @@ class BubbleService : Service() {
             background = rounded(0xFF2A2A3A.toInt(), dp(12), 0x22FFFFFF)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
         }
 
     private fun actionText(label: String): TextView = TextView(this).apply {
@@ -590,7 +588,7 @@ class BubbleService : Service() {
         0,
         LinearLayout.LayoutParams.WRAP_CONTENT,
         1f
-    )
+    ).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
 
     private fun rounded(color: Int, radius: Int, stroke: Int): GradientDrawable =
         GradientDrawable().apply {
