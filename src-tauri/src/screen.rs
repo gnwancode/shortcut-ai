@@ -448,10 +448,55 @@ pub fn close(app: &AppHandle) {
     }
 }
 
+fn clean_copied_text(value: &str, title: &str) -> String {
+    const CHROME: [&str; 18] = [
+        "Status Bar",
+        "Application",
+        "Vertical",
+        "Horizontal",
+        "System",
+        "Minimize",
+        "Maximize",
+        "Close",
+        "File",
+        "Edit",
+        "Format",
+        "View",
+        "Help",
+        "Line up",
+        "Line down",
+        "Windows (CRLF)",
+        "UTF-8",
+        "100%",
+    ];
+    let mut out = String::new();
+    for line in value.lines() {
+        let trimmed = line.trim();
+        if trimmed == title || CHROME.contains(&trimmed) {
+            continue;
+        }
+        if trimmed.starts_with("Ln ") && trimmed.contains(", Col ") {
+            continue;
+        }
+        if trimmed.ends_with('%')
+            && trimmed[..trimmed.len() - 1]
+                .chars()
+                .all(|ch| ch.is_ascii_digit())
+        {
+            continue;
+        }
+        if !trimmed.is_empty() || !out.is_empty() {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out.trim().to_string()
+}
+
 /// Copy the already-redacted screen text without calling a model.
 pub fn copy_text(app: &AppHandle) -> Result<usize, String> {
     let state = app.state::<AppState>();
-    let (fallback, image) = {
+    let (fallback, title, image) = {
         let slot = state
             .screen
             .lock()
@@ -459,16 +504,22 @@ pub fn copy_text(app: &AppHandle) -> Result<usize, String> {
         let session = slot
             .as_ref()
             .ok_or_else(|| "Konteks layar tidak tersedia".to_string())?;
-        (session.context.visible_text.clone(), session.image.clone())
+        (
+            session.context.visible_text.clone(),
+            session.context.title.clone(),
+            session.image.clone(),
+        )
     };
 
-    // Prefer OCR pixels for copy: UIA often includes menus and window chrome.
-    // OCR is local and never calls a provider.
-    let text = image
-        .and_then(|image| shortcut_context::ocr::recognize(&image))
-        .map(|text| text.trim().to_string())
-        .filter(|text| !text.is_empty())
-        .unwrap_or(fallback);
+    // UIA gives the document text first, then menus/status chrome. Strip the
+    // chrome so "Salin teks" copies content, not the window furniture. OCR is a
+    // local fallback when UIA produced almost nothing.
+    let mut text = clean_copied_text(&fallback, &title);
+    if text.chars().count() < 8 {
+        if let Some(ocr) = image.and_then(|image| shortcut_context::ocr::recognize(&image)) {
+            text = clean_copied_text(&ocr, &title);
+        }
+    }
     let (text, _) = shortcut_context::privacy::redact(&text);
     if text.trim().is_empty() {
         return Err("Tidak ada teks yang bisa disalin".to_string());
@@ -518,4 +569,18 @@ fn new_session_id() -> String {
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
     format!("{}-{}", std::process::id(), nanos)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_copied_text;
+
+    #[test]
+    fn copies_document_without_window_chrome() {
+        let text = "*Untitled - Notepad\nRencana rapat\nTim: Andi\nStatus Bar\nLn 4, Col 2\n100%\nWindows (CRLF)\nUTF-8\nFile\nEdit\nHelp";
+        assert_eq!(
+            clean_copied_text(text, "*Untitled - Notepad"),
+            "Rencana rapat\nTim: Andi"
+        );
+    }
 }
