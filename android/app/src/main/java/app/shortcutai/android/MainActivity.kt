@@ -237,7 +237,7 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                 }
-                sharedResult = result.text
+                sharedResult = plainText(result.text)
             } catch (error: Exception) {
                 sharedResult = error.message ?: "Gagal memproses teks"
             }
