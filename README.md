@@ -235,7 +235,7 @@ LEGACY.md             implementasi lama
 
 Bubble mengambang + MediaProjection + ML Kit OCR, tanpa Accessibility Service.
 Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
-APK ditandatangani dan dipublikasikan lewat release `android-v1.1.0`.
+APK ditandatangani dan dipublikasikan lewat release `android-v1.1.1`.
 
 ## 🗂 Legacy
 

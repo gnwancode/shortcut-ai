@@ -177,7 +177,7 @@ Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.
 
 Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
 limits and build steps are in [android/README.md](android/README.md). The signed
-APK is published through the `android-v1.1.0` release.
+APK is published through the `android-v1.1.1` release.
 
 ## Legacy
 

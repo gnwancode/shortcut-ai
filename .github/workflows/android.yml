@@ -45,15 +45,15 @@ jobs:
       - name: Collect APK and checksum
         run: |
           APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          cp "$APK" shortcut-ai-android-1.1.0.apk
-          sha256sum shortcut-ai-android-1.1.0.apk > SHA256SUMS.txt
+          cp "$APK" shortcut-ai-android-1.1.1.apk
+          sha256sum shortcut-ai-android-1.1.1.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: shortcut-ai-android-apk
           path: |
-            shortcut-ai-android-1.1.0.apk
+            shortcut-ai-android-1.1.1.apk
             SHA256SUMS.txt
 
       - name: Publish GitHub release
@@ -70,12 +70,14 @@ jobs:
             - ML Kit OCR, no Accessibility Service
             - API key encrypted with Android Keystore
             - Provider: OpenAI-compatible chat completions (OpenCode Go default)
+            - v1.1.1: hide bubble while panel is open, strip Markdown markers,
+              pan panel above the keyboard
 
-            Install with `adb install -r shortcut-ai-android-1.1.0.apk` or open the
+            Install with `adb install -r shortcut-ai-android-1.1.1.apk` or open the
             APK on the phone. Allow "install unknown apps" for your file manager.
 
             Source: https://github.com/gnwancode/shortcut-ai
             License: GPL-3.0-or-later
           files: |
-            shortcut-ai-android-1.1.0.apk
+            shortcut-ai-android-1.1.1.apk
             SHA256SUMS.txt

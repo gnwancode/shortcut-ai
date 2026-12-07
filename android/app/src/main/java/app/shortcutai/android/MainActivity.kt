@@ -233,7 +233,7 @@ private fun AppScreen(
                 color = Color.White
             )
             Text(
-                "Android v1.1 · bubble + MediaProjection + ML Kit OCR",
+                "Android v1.1.1 · bubble + MediaProjection + ML Kit OCR",
                 fontSize = 13.sp,
                 color = Color(0xFF9CA3AF)
             )
