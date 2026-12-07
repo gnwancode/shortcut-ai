@@ -60,7 +60,8 @@ jobs:
           $files += Get-Item $env:PORTABLE_ZIP
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
-            "$hash  $($file.Name)"
+            $name = $file.Name -replace ' ', '.'
+            "$hash  $name"
           }
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt

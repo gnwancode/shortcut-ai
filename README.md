@@ -117,8 +117,8 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut AI_1.0.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `Shortcut AI_1.0.0_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `Shortcut.AI_1.0.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut.AI_1.0.0_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
 | `shortcut-ai_1.0.0_x64-portable.zip` | Portable, ekstrak lalu jalankan |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
