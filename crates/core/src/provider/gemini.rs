@@ -110,6 +110,7 @@ fn usage_of(value: &Value) -> Option<Usage> {
     Some(Usage {
         prompt_tokens: usage["promptTokenCount"].as_u64().unwrap_or(0),
         completion_tokens: usage["candidatesTokenCount"].as_u64().unwrap_or(0),
+        cost: None,
     })
 }
 

@@ -180,6 +180,15 @@ pub fn screen_prompts() -> Vec<CustomPrompt> {
             false,
         ),
         prompt(
+            "screen_translate",
+            "Terjemahkan Layar",
+            "🌐",
+            "Terjemahkan teks yang terlihat di layar ini ke bahasa {target_lang}. Berikan HANYA hasil terjemahan, tanpa penjelasan tambahan.\n\n{content}",
+            "Terjemahkan isi layar",
+            &["screen"],
+            false,
+        ),
+        prompt(
             "screen_ui_review",
             "Review Tampilan",
             "🎨",
@@ -324,7 +333,7 @@ mod tests {
     #[test]
     fn screen_actions_use_the_screen_content_type() {
         let screen = screen_prompts();
-        assert_eq!(screen.len(), 7);
+        assert_eq!(screen.len(), 8);
         assert!(screen
             .iter()
             .all(|prompt| prompt.content_types == vec!["screen".to_string()]));
@@ -335,6 +344,22 @@ mod tests {
                 .unwrap()
                 .needs_vision
         );
+    }
+
+    #[test]
+    fn screen_translate_uses_target_language() {
+        let out = resolve(
+            &screen_prompts(),
+            "screen_translate",
+            "Hello world",
+            Some("en"),
+            None,
+            "id",
+        )
+        .unwrap();
+        assert!(out.contains("Hello world"));
+        assert!(out.contains("Inggris"));
+        assert!(!out.contains("{target_lang}"));
     }
 
     #[test]

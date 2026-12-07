@@ -50,13 +50,18 @@ fn payload(messages: &[Message], model: &str, stream: bool) -> Value {
         })
         .collect();
 
-    json!({
+    let mut body = json!({
         "model": model,
         "messages": formatted,
         "temperature": TEMPERATURE,
         "max_tokens": MAX_TOKENS,
         "stream": stream,
-    })
+    });
+    if stream {
+        // OpenAI-compatible providers only report usage in a stream when asked.
+        body["stream_options"] = json!({ "include_usage": true });
+    }
+    body
 }
 
 fn parse_usage(value: Option<&Value>) -> Option<Usage> {
@@ -67,6 +72,7 @@ fn parse_usage(value: Option<&Value>) -> Option<Usage> {
     Some(Usage {
         prompt_tokens: usage["prompt_tokens"].as_u64().unwrap_or(0),
         completion_tokens: usage["completion_tokens"].as_u64().unwrap_or(0),
+        cost: usage["cost"].as_f64(),
     })
 }
 

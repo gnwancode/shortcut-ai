@@ -97,6 +97,7 @@ pub async fn complete(
         usage: Some(Usage {
             prompt_tokens: value["usage"]["input_tokens"].as_u64().unwrap_or(0),
             completion_tokens: value["usage"]["output_tokens"].as_u64().unwrap_or(0),
+            cost: None,
         }),
     })
 }
@@ -177,6 +178,7 @@ pub async fn stream(
         usage: Some(Usage {
             prompt_tokens,
             completion_tokens,
+            cost: None,
         }),
     })
 }

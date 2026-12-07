@@ -345,7 +345,15 @@ function renderActions(actions) {
     item.appendChild(icon);
     item.appendChild(info);
     item.appendChild(shortcut);
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
     item.addEventListener('click', () => onActionClick(action));
+    item.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onActionClick(action);
+      }
+    });
     actionList.appendChild(item);
   });
 }

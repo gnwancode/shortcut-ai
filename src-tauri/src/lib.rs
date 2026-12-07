@@ -137,6 +137,7 @@ pub fn run() {
             commands::retry_screen,
             commands::get_screen_context,
             commands::get_screen_actions,
+            commands::copy_screen_text,
             commands::get_screen_notice,
             commands::get_screen_action_payload,
             commands::execute_screen_action,

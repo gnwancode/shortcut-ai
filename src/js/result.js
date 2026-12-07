@@ -15,6 +15,7 @@ let lastDoneMeta = null;
 let followUpController = null;
 let followUpQuestion = '';
 let turnAnswer = '';
+let lastUsage = null;
 
 function isNearBottom() {
   const el = document.getElementById('resultContent');
@@ -177,6 +178,7 @@ function startStreaming(actionData) {
   followUpController = null;
   followUpQuestion = '';
   turnAnswer = '';
+  lastUsage = null;
   hideFollowUpRow();
   setFollowUpBusy(false);
   startTime = Date.now();
@@ -213,6 +215,7 @@ function startStreaming(actionData) {
     showFooter();
     initialAnswer = fullText;
     lastDoneMeta = event || null;
+    lastUsage = event?.usage || null;
     showFollowUpRow();
     // Auto-paste if enabled. The text is copied first, then Ctrl+V is sent to
     // the window that was focused before the popup opened.
@@ -313,6 +316,7 @@ function sendFollowUp() {
   const onDone = (event) => {
     followUpTurns.push({ question: followUpQuestion, answer: turnAnswer });
     lastDoneMeta = event || lastDoneMeta;
+    lastUsage = event?.usage || lastUsage;
     followUpController = null;
     streamController = null;
     setFollowUpBusy(false);
@@ -655,7 +659,21 @@ function showFooter() {
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   const wordCount = fullText.split(/\s+/).filter(Boolean).length;
-  resultStats.innerHTML = `${wordCount} kata · ${elapsed}s`;
+  let extra = '';
+  if (lastUsage) {
+    const total = (lastUsage.prompt_tokens || 0) + (lastUsage.completion_tokens || 0);
+    if (total > 0) {
+      const tokenText = total >= 1000 ? `${(total / 1000).toFixed(1)}k token` : `${total} token`;
+      extra += ` · ${tokenText}`;
+    }
+    if (typeof lastUsage.cost === 'number') {
+      const cost = lastUsage.cost < 0.0001 && lastUsage.cost > 0
+        ? '<$0.0001'
+        : `$${lastUsage.cost.toFixed(4)}`;
+      extra += ` · ${cost}`;
+    }
+  }
+  resultStats.innerHTML = `${wordCount} kata · ${elapsed}s${extra}`;
 
   const stopBtn = document.getElementById('stopBtn');
   if (stopBtn) stopBtn.style.display = 'none';

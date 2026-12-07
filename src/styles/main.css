@@ -2118,6 +2118,16 @@ textarea.input::placeholder {
   height: 12px;
 }
 
+.chip-toggle.chip-action {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.chip-toggle.chip-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .chip-toggle:has(input:disabled) {
   opacity: 0.45;
   cursor: not-allowed;

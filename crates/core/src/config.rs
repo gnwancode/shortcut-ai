@@ -532,6 +532,17 @@ fn load_prompts(paths: &AppPaths) -> Vec<CustomPrompt> {
                         }
                         changed = true;
                     }
+                    // v0.7: add the screen translation action without
+                    // re-adding actions the user deleted.
+                    if !prompts.iter().any(|prompt| prompt.id == "screen_translate") {
+                        if let Some(prompt) = crate::prompts::screen_prompts()
+                            .into_iter()
+                            .find(|prompt| prompt.id == "screen_translate")
+                        {
+                            prompts.push(prompt);
+                            changed = true;
+                        }
+                    }
                     // v0.5: refresh two default descriptions, but never touch
                     // descriptions the user has customized.
                     for prompt in &mut prompts {
