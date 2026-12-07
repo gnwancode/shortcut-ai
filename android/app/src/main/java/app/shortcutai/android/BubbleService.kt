@@ -594,7 +594,7 @@ class BubbleService : Service() {
                 val result = Api.complete(
                     this@BubbleService,
                     requestTurns,
-                    onChunk = { chunk -> runOnUiThread { appendResult(chunk) } },
+                    onChunk = { chunk -> scope.launch { appendResult(chunk) } },
                     callRef = { currentCall = it }
                 )
                 conversation += ChatMessage("user", prompt)
