@@ -30,6 +30,7 @@ pub struct CapturedImage {
 }
 
 /// Capture the window frame `(left, top, right, bottom)` in physical pixels.
+#[allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
 pub fn capture_window(hwnd: isize, rect: (i32, i32, i32, i32)) -> Option<CapturedImage> {
     let (left, top, right, bottom) = rect;
     let width = right - left;

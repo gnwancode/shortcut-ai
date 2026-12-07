@@ -16,6 +16,7 @@ mod imp {
     use windows::Security::Cryptography::CryptographicBuffer;
     use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
+    #[allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
     pub fn recognize(image: &CapturedImage) -> Option<String> {
         if image.width == 0 || image.height == 0 {
             return None;
