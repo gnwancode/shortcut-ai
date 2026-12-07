@@ -15,10 +15,10 @@ const SOURCE_LABELS = {
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Listeners first: the capture may finish before initAPI resolves.
-  window.rightClickAI.onScreenLoading((data) => showLoading(data));
-  window.rightClickAI.onScreenContext((data) => showContext(data));
-  window.rightClickAI.onScreenError((data) => showError(data.message));
-  window.rightClickAI.onScreenDenied((data) => showDenied(data));
+  window.shortcutAI.onScreenLoading((data) => showLoading(data));
+  window.shortcutAI.onScreenContext((data) => showContext(data));
+  window.shortcutAI.onScreenError((data) => showError(data.message));
+  window.shortcutAI.onScreenDenied((data) => showDenied(data));
 
   try {
     await initAPI();
@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Fallback when the event fired before this listener existed.
   try {
-    const pending = await window.rightClickAI.getScreenContext?.();
+    const pending = await window.shortcutAI.getScreenContext?.();
     if (pending) showContext(pending);
   } catch (_) {
     /* nothing pending */
@@ -40,7 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // attached (the capsule is created lazily on first use).
   if (!screenView) {
     try {
-      const notice = await window.rightClickAI.getScreenNotice?.();
+      const notice = await window.shortcutAI.getScreenNotice?.();
       if (notice?.kind === 'denied') showDenied(notice);
       else if (notice?.kind === 'error') showError(notice.message);
     } catch (_) {
@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   try {
-    screenActions = (await window.rightClickAI.getScreenActions?.()) || [];
+    screenActions = (await window.shortcutAI.getScreenActions?.()) || [];
     if (screenView) renderActions();
   } catch (error) {
     console.warn('Could not load screen actions:', error);
@@ -60,7 +60,7 @@ function bindControls() {
   document.getElementById('screenClose').addEventListener('click', close);
   document.getElementById('screenRetry').addEventListener('click', retry);
   document.getElementById('screenDeniedSettings').addEventListener('click', () => {
-    window.rightClickAI.openSettings('screen');
+    window.shortcutAI.openSettings('screen');
     close();
   });
   document.getElementById('screenDenyApp').addEventListener('click', denyApp);
@@ -265,7 +265,7 @@ async function dispatch(action, userPrompt = null) {
 
   const includeImage = !!action.needs_vision || imageEnabled;
   try {
-    await window.rightClickAI.executeScreenAction({
+    await window.shortcutAI.executeScreenAction({
       sessionId: screenView.session_id,
       actionId: action.id,
       userPrompt,
@@ -291,7 +291,7 @@ function sendAsk() {
 async function denyApp() {
   if (!screenView) return;
   try {
-    await window.rightClickAI.denyScreenApp(screenView.app);
+    await window.shortcutAI.denyScreenApp(screenView.app);
   } catch (error) {
     showError(error?.message || String(error));
   }
@@ -302,7 +302,7 @@ async function copyScreenText() {
   const previous = btn.textContent;
   btn.disabled = true;
   try {
-    await window.rightClickAI.copyScreenText();
+    await window.shortcutAI.copyScreenText();
     btn.textContent = 'Tersalin!';
     setTimeout(() => {
       btn.textContent = previous;
@@ -315,9 +315,9 @@ async function copyScreenText() {
 }
 
 function close() {
-  window.rightClickAI.closeScreen();
+  window.shortcutAI.closeScreen();
 }
 
 function retry() {
-  window.rightClickAI.retryScreen();
+  window.shortcutAI.retryScreen();
 }

@@ -5,10 +5,10 @@ use std::sync::atomic::{AtomicIsize, AtomicU64};
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
-use rightclick_context::capture::CapturedImage;
-use rightclick_context::ScreenContext as CapturedScreenContext;
-use rightclick_core::App as CoreApp;
 use serde::{Deserialize, Serialize};
+use shortcut_context::capture::CapturedImage;
+use shortcut_context::ScreenContext as CapturedScreenContext;
+use shortcut_core::App as CoreApp;
 use tokio_util::sync::CancellationToken;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -74,11 +74,11 @@ pub struct ScreenView {
     pub height: u32,
     pub has_image: bool,
     pub thumb_base64: Option<String>,
-    pub timings: rightclick_context::Timings,
+    pub timings: shortcut_context::Timings,
 }
 
 impl ScreenView {
-    pub fn from_capture(session_id: &str, capture: &rightclick_context::ScreenCapture) -> Self {
+    pub fn from_capture(session_id: &str, capture: &shortcut_context::ScreenCapture) -> Self {
         Self::build(
             session_id,
             &capture.context,

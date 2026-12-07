@@ -24,13 +24,6 @@ pub const DEFAULT_DENYLIST: &[&str] = &[
     "mstsc.exe",
 ];
 
-pub fn default_denylist() -> Vec<String> {
-    DEFAULT_DENYLIST
-        .iter()
-        .map(|item| item.to_string())
-        .collect()
-}
-
 pub fn is_denied(app: &str, extra: &[String]) -> bool {
     let app = normalize_app(app);
     if app.is_empty() {

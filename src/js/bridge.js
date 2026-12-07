@@ -1,7 +1,7 @@
 /**
  * Shortcut AI — Tauri bridge
  *
- * Exposes the same `window.rightClickAI` surface the Electron preload used, so
+ * Exposes the same `window.shortcutAI` surface the Electron preload used, so
  * popup.js / result.js / settings.js stay unchanged. Everything goes through
  * Tauri commands; there is no HTTP server, token or CORS layer.
  */
@@ -17,11 +17,7 @@
   const listen = tauri.event.listen;
   const call = (command, args) => invoke(command, args || {});
 
-  window.rightClickAI = {
-    // Legacy preload surface (no longer meaningful, kept for compatibility).
-    getBackendUrl: () => 'tauri://local',
-    getAuthToken: () => null,
-
+  window.shortcutAI = {
     // Window actions
     closeWindow: () => call('close_window'),
     minimizeWindow: () => call('minimize_window'),
@@ -55,7 +51,6 @@
     openExternal: (url) => call('open_external', { url: String(url ?? '') }),
 
     // Context Capsule
-    openScreen: () => call('open_screen'),
     getScreenContext: () => call('get_screen_context'),
     getScreenActions: () => call('get_screen_actions'),
     copyScreenText: () => call('copy_screen_text'),
@@ -85,9 +80,6 @@
     },
     onPinState: (callback) => {
       listen('pin-state', (event) => callback(event.payload));
-    },
-    onSettingsChanged: (callback) => {
-      listen('settings-changed', () => callback());
     },
     onSettingsSection: (callback) => {
       listen('settings-section', (event) => callback(event.payload));

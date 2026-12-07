@@ -1,5 +1,5 @@
 /* =========================================================================
-   shortcutAI — Obsidian + amber design system
+   Shortcut AI - Obsidian + amber design system
    Dark canvas, hairline borders, one saturated accent, tight typography.
    ========================================================================= */
 
@@ -24,7 +24,7 @@
   --accent-subtle: rgba(245, 165, 36, 0.12);
   --accent-border: rgba(245, 165, 36, 0.35);
 
-  // Status
+  /* Status */
   --danger: #ff5c5c;
   --danger-subtle: rgba(255, 92, 92, 0.12);
   --success: #3dd68c;
@@ -1238,12 +1238,6 @@ input[type="checkbox"]:checked::before {
 .sidebar-item.active {
   background: var(--accent-subtle);
   color: var(--accent-hover);
-}
-
-.sidebar-icon {
-  width: 16px;
-  text-align: center;
-  font-size: 12px;
 }
 
 .settings-content {

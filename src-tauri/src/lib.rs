@@ -82,11 +82,11 @@ pub fn shutdown(app: &AppHandle) {
 
 pub fn run() {
     let started = std::time::Instant::now();
-    let paths = rightclick_core::paths::AppPaths::resolve().expect("data directory");
+    let paths = shortcut_core::paths::AppPaths::resolve().expect("data directory");
     logging::init(&paths);
     let first_run = !paths.config().exists();
 
-    let core = Arc::new(rightclick_core::App::init(paths).expect("core initialisation"));
+    let core = Arc::new(shortcut_core::App::init(paths).expect("core initialisation"));
     if first_run {
         // Materialise config.json so "first run" is a one-time state.
         let _ = core.config.save();
@@ -131,11 +131,9 @@ pub fn run() {
             commands::get_clipboard_payload,
             commands::get_action_payload,
             commands::execute_action,
-            commands::toggle_popup,
             commands::run_action,
             commands::run_follow_up,
             commands::cancel_action,
-            commands::open_screen,
             commands::retry_screen,
             commands::get_screen_context,
             commands::get_screen_actions,

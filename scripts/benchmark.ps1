@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Path $data | Out-Null
 function Measure-Run {
     param([string]$Label, [string]$DataDir)
 
-    $env:RIGHTCLICK_AI_DATA = $DataDir
+    $env:SHORTCUT_AI_DATA = $DataDir
     $before = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty ProcessId)
 
@@ -62,4 +62,4 @@ Measure-Run -Label "first-run (popup + settings)" -DataDir $data
 Measure-Run -Label "warm-run (popup only)" -DataDir $data
 
 Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item Env:RIGHTCLICK_AI_DATA -ErrorAction SilentlyContinue
+Remove-Item Env:SHORTCUT_AI_DATA -ErrorAction SilentlyContinue

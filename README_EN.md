@@ -6,14 +6,14 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.1-amber)
+![Version](https://img.shields.io/badge/Version-1.0.2-amber)
+![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Version 1.0.1 is a stable patch for 1.0.0: **signed updates** from GitHub
-Releases, an **internal rename** to `shortcut-ai.exe` / `~/.shortcut-ai` with
-automatic migration, plus every 0.7 feature. This patch fixes the CI build on
-current Rust and points the updater manifest at direct release assets. The
-foundation stays **Rust + Tauri 2**, with no local HTTP server and no
-Python/Node at runtime.
+Version 1.0.2 is the investor-ready cleanup release: **full internal rebrand**,
+dead code/asset removal, and OCR-first “Copy screen text” so window menus are not
+copied. The foundation stays **Rust + Tauri 2**, with no local HTTP server and
+no Python/Node at runtime. Android ships separately in the
+[Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
 
 > **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > NSIS/MSI installers and a portable exe. Windows builds are unsigned, so
@@ -98,9 +98,10 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut.AI_1.0.1_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut.AI_1.0.1_x64_en-US.msi` | MSI installer for managed deployment |
-| `shortcut-ai_1.0.1_x64-portable.zip` | Portable, extract and run |
+| `Shortcut.AI_1.0.2_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut.AI_1.0.2_x64_en-US.msi` | MSI installer for managed deployment |
+| `shortcut-ai_1.0.2_x64-portable.zip` | Portable, extract and run |
+| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0) | Sideload APK for Android 12+ |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
 **"Windows protected your PC"**:
@@ -133,7 +134,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_1.0.1_x64-setup.exe` and `.../msi/Shortcut AI_1.0.1_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_1.0.2_x64-setup.exe` and `.../msi/Shortcut AI_1.0.2_x64_en-US.msi`.
 
 ## Security
 
@@ -168,22 +169,17 @@ cargo test --workspace
 Context probe:
 
 ```bash
-cargo run -p rightclick-context --example probe -- --title Notepad
+cargo run -p shortcut-context --example probe -- --title Notepad
 ```
 
 Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.md).
 
-## Android (v1.1, sideload)
+## Android (v1.2, sideload)
 
 Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
 limits and build steps are in [android/README.md](android/README.md). The signed
-APK is published through the `android-v1.1.1` release.
-
-## Legacy
-
-The old Python + Electron implementation was removed from the working tree and
-archived in the `legacy-python-electron` Git tag. It is not used by
-`start.bat`. See [LEGACY.md](LEGACY.md).
+APK is published through the
+[Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
 
 ## License
 

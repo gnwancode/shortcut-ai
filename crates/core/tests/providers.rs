@@ -4,7 +4,7 @@
 //! vs `content` arrays), so these tests pin the exact shapes the desktop app
 //! relies on.
 
-use rightclick_core::provider::{ConfiguredProvider, Kind, Message};
+use shortcut_core::provider::{ConfiguredProvider, Kind, Message};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::{method, path};
@@ -30,7 +30,7 @@ fn provider(kind: Kind, base_url: String) -> ConfiguredProvider {
 
 async fn collect(
     provider: ConfiguredProvider,
-) -> (Vec<String>, rightclick_core::provider::Completion) {
+) -> (Vec<String>, shortcut_core::provider::Completion) {
     let (tx, mut rx) = mpsc::channel(32);
     let cancel = CancellationToken::new();
     let task = tokio::spawn(async move {

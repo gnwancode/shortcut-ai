@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
@@ -31,7 +30,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -76,11 +74,8 @@ class BubbleService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
-    private var screenWidth = 0
-    private var screenHeight = 0
     private var stopping = false
     private var busy = false
-    private var lastScreenText = ""
     private val conversation = mutableListOf<ChatMessage>()
     private val history by lazy { HistoryStore(this) }
     private val recognizer by lazy {
@@ -195,8 +190,8 @@ class BubbleService : Service() {
         }, Handler(Looper.getMainLooper()))
 
         val metrics: DisplayMetrics = resources.displayMetrics
-        screenWidth = metrics.widthPixels
-        screenHeight = metrics.heightPixels
+        val screenWidth = metrics.widthPixels
+        val screenHeight = metrics.heightPixels
         imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
         virtualDisplay = projection?.createVirtualDisplay(
             "shortcut-ai",
@@ -517,7 +512,6 @@ class BubbleService : Service() {
                     setStatus("Tidak ada teks yang terbaca di layar ini.")
                     return@launch
                 }
-                lastScreenText = text
                 if (action == "read") {
                     showResult(text)
                     setStatus("${text.length} karakter · teks layar")

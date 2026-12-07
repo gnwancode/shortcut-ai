@@ -149,8 +149,8 @@ encode. Waktu model terpisah dan tergantung provider.
 Reproduksi:
 
 ```bash
-cargo run -p rightclick-context --example probe -- --title Notepad
-cargo run -p rightclick-context --example probe -- --title Chrome --force-ocr
+cargo run -p shortcut-context --example probe -- --title Notepad
+cargo run -p shortcut-context --example probe -- --title Chrome --force-ocr
 ```
 
 ## Batasan yang diketahui

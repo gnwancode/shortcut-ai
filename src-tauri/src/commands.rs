@@ -5,13 +5,13 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
-use rightclick_core::actions::{DetectResult, FollowUpTurn, RunOutcome, RunRequest};
-use rightclick_core::config::CustomPrompt;
-use rightclick_core::history::{HistoryDetail, HistoryItem};
-use rightclick_core::provider::{ProviderStatus, Usage};
-use rightclick_core::{App as CoreApp, RunExtras};
 use serde::Serialize;
 use serde_json::{json, Value};
+use shortcut_core::actions::{DetectResult, FollowUpTurn, RunOutcome, RunRequest};
+use shortcut_core::config::CustomPrompt;
+use shortcut_core::history::{HistoryDetail, HistoryItem};
+use shortcut_core::provider::{ProviderStatus, Usage};
+use shortcut_core::{App as CoreApp, RunExtras};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -90,7 +90,6 @@ pub async fn update_settings(
         );
     }
 
-    let _ = app.emit("settings-changed", ());
     Ok(view)
 }
 
@@ -196,11 +195,6 @@ pub async fn execute_action(app: AppHandle, data: ActionPayload) {
 }
 
 #[tauri::command]
-pub async fn toggle_popup(app: AppHandle) {
-    windows::toggle_popup(&app);
-}
-
-#[tauri::command]
 pub async fn run_action(
     state: State<'_, AppState>,
     request: RunRequest,
@@ -257,7 +251,7 @@ async fn run_request(
 
         match task.await {
             Ok(result) => result,
-            Err(err) => Err(rightclick_core::Error::msg(format!("task failed: {err}"))),
+            Err(err) => Err(shortcut_core::Error::msg(format!("task failed: {err}"))),
         }
     } else {
         core.complete_action(&request, &cancel, &extras).await
@@ -370,7 +364,7 @@ async fn run_follow_up_request(
 
         match task.await {
             Ok(result) => result,
-            Err(err) => Err(rightclick_core::Error::msg(format!("task failed: {err}"))),
+            Err(err) => Err(shortcut_core::Error::msg(format!("task failed: {err}"))),
         }
     } else {
         core.complete_follow_up(
@@ -412,11 +406,6 @@ async fn run_follow_up_request(
 }
 
 // --- Context Capsule --------------------------------------------------------
-
-#[tauri::command]
-pub async fn open_screen(app: AppHandle) {
-    screen::open(&app);
-}
 
 #[tauri::command]
 pub fn retry_screen(app: AppHandle) {
@@ -486,7 +475,7 @@ pub async fn run_screen_action(
             return Err("Gambar layar tidak tersedia".to_string());
         };
         let jpeg = tauri::async_runtime::spawn_blocking(move || {
-            rightclick_context::capture::encode_jpeg(&image, 1280, 80)
+            shortcut_context::capture::encode_jpeg(&image, 1280, 80)
         })
         .await
         .map_err(|err| err.to_string())?

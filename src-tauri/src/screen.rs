@@ -4,10 +4,10 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rightclick_context::capture::CapturedImage;
-use rightclick_context::{foreground, CaptureOptions, ContextError, ScreenContext as Captured};
-use rightclick_core::actions::{RunRequest, ScreenContext as CoreScreenContext};
 use serde_json::json;
+use shortcut_context::capture::CapturedImage;
+use shortcut_context::{foreground, CaptureOptions, ContextError, ScreenContext as Captured};
+use shortcut_core::actions::{RunRequest, ScreenContext as CoreScreenContext};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
@@ -125,8 +125,8 @@ pub fn current_notice(app: &AppHandle) -> Option<serde_json::Value> {
 fn start(
     app: &AppHandle,
     hwnd: isize,
-    info: rightclick_context::WindowInfo,
-    settings: rightclick_core::config::Settings,
+    info: shortcut_context::WindowInfo,
+    settings: shortcut_core::config::Settings,
 ) {
     forget(app);
     let generation = {
@@ -137,7 +137,7 @@ fn start(
         }
         state.screen_generation.fetch_add(1, Ordering::SeqCst) + 1
     };
-    if rightclick_context::privacy::is_denied(&info.app, &settings.screen_denylist) {
+    if shortcut_context::privacy::is_denied(&info.app, &settings.screen_denylist) {
         app.state::<AppState>()
             .screen_target
             .store(hwnd, Ordering::Relaxed);
@@ -184,17 +184,17 @@ fn extract_with_timeout(
     pid: u32,
     budget_ms: u64,
     wait_ms: u64,
-) -> rightclick_context::uia::UiaResult {
+) -> shortcut_context::uia::UiaResult {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let result = rightclick_context::uia::extract(hwnd, pid, budget_ms);
+        let result = shortcut_context::uia::extract(hwnd, pid, budget_ms);
         let _ = tx.send(result);
     });
     match rx.recv_timeout(std::time::Duration::from_millis(wait_ms)) {
         Ok(result) => result,
         Err(_) => {
             tracing::warn!(hwnd, wait_ms, "UIA timed out; falling back to OCR");
-            rightclick_context::uia::UiaResult::default()
+            shortcut_context::uia::UiaResult::default()
         }
     }
 }
@@ -215,9 +215,9 @@ fn is_browser(app: &str) -> bool {
 fn begin(
     app: &AppHandle,
     hwnd: isize,
-    info: rightclick_context::WindowInfo,
-    settings: rightclick_core::config::Settings,
-    uia: rightclick_context::uia::UiaResult,
+    info: shortcut_context::WindowInfo,
+    settings: shortcut_core::config::Settings,
+    uia: shortcut_context::uia::UiaResult,
     uia_ms: u64,
     generation: u64,
 ) {
@@ -234,7 +234,7 @@ fn begin(
     windows::hide_screen(app);
     windows::hide_popup(app);
     let capture_started = std::time::Instant::now();
-    let image = rightclick_context::capture::capture_window(
+    let image = shortcut_context::capture::capture_window(
         hwnd,
         (info.left, info.top, info.right, info.bottom),
     );
@@ -258,7 +258,7 @@ fn begin(
 
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let outcome = rightclick_context::context::capture_window_prepared(
+        let outcome = shortcut_context::context::capture_window_prepared(
             hwnd, &options, uia, uia_ms, image, capture_ms,
         );
         let state = handle.state::<AppState>();
@@ -307,7 +307,7 @@ pub fn actions(app: &AppHandle) -> Vec<ScreenActionView> {
         .screen_actions()
         .into_iter()
         .map(|prompt| ScreenActionView {
-            has_target_lang: rightclick_core::prompts::has_target_lang(&prompt),
+            has_target_lang: shortcut_core::prompts::has_target_lang(&prompt),
             id: prompt.id,
             name: prompt.name,
             icon: prompt.icon,
@@ -451,15 +451,25 @@ pub fn close(app: &AppHandle) {
 /// Copy the already-redacted screen text without calling a model.
 pub fn copy_text(app: &AppHandle) -> Result<usize, String> {
     let state = app.state::<AppState>();
-    let text = {
+    let (fallback, image) = {
         let slot = state
             .screen
             .lock()
             .map_err(|_| "Konteks layar tidak tersedia".to_string())?;
-        slot.as_ref()
-            .map(|session| session.context.visible_text.clone())
-            .ok_or_else(|| "Konteks layar tidak tersedia".to_string())?
+        let session = slot
+            .as_ref()
+            .ok_or_else(|| "Konteks layar tidak tersedia".to_string())?;
+        (session.context.visible_text.clone(), session.image.clone())
     };
+
+    // Prefer OCR pixels for copy: UIA often includes menus and window chrome.
+    // OCR is local and never calls a provider.
+    let text = image
+        .and_then(|image| shortcut_context::ocr::recognize(&image))
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
+        .unwrap_or(fallback);
+    let (text, _) = shortcut_context::privacy::redact(&text);
     if text.trim().is_empty() {
         return Err("Tidak ada teks yang bisa disalin".to_string());
     }
@@ -484,7 +494,6 @@ pub fn deny(app: &AppHandle, app_name: &str) -> Result<(), String> {
         .update_settings(json!({"screen_denylist": settings.screen_denylist}))
         .map_err(|error| error.to_string())?;
     close(app);
-    let _ = app.emit("settings-changed", ());
     Ok(())
 }
 

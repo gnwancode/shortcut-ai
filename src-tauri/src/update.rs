@@ -22,7 +22,6 @@ pub async fn check_and_install_update(app: AppHandle) -> Result<String, String> 
         return Ok("Kamu sudah memakai versi terbaru.".to_string());
     };
 
-    let version = update.version.clone();
     let handle = app.clone();
     update
         .download_and_install(
@@ -34,6 +33,5 @@ pub async fn check_and_install_update(app: AppHandle) -> Result<String, String> 
         .await
         .map_err(|err| format!("Gagal memasang pembaruan: {err}"))?;
 
-    let _ = app.emit("update-ready", version);
     app.restart();
 }

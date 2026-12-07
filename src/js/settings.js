@@ -43,34 +43,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('API init failed:', e);
   }
 
-  window.rightClickAI.onSettingsSection?.((section) => {
+  window.shortcutAI.onSettingsSection?.((section) => {
     if (section) switchSection(section);
   });
 
   // Window controls
   document.getElementById('closeBtn').addEventListener('click', () => {
-    window.rightClickAI.closeWindow();
+    window.shortcutAI.closeWindow();
   });
   document.getElementById('minimizeBtn').addEventListener('click', () => {
-    window.rightClickAI.minimizeWindow();
+    window.shortcutAI.minimizeWindow();
   });
 
   document.getElementById('openDataDir')?.addEventListener('click', async () => {
-    const opened = await window.rightClickAI.openDataDir();
+    const opened = await window.shortcutAI.openDataDir();
     if (!opened) showToast('Gagal membuka folder data', 'error');
   });
 
   document.getElementById('openRepo')?.addEventListener('click', () => {
-    window.rightClickAI.openExternal('https://github.com/gnwancode/shortcut-ai');
+    window.shortcutAI.openExternal('https://github.com/gnwancode/shortcut-ai');
   });
 
   document.getElementById('openLicense')?.addEventListener('click', () => {
-    window.rightClickAI.openExternal('https://github.com/gnwancode/shortcut-ai/blob/main/LICENSE');
+    window.shortcutAI.openExternal('https://github.com/gnwancode/shortcut-ai/blob/main/LICENSE');
   });
 
   const updateBtn = document.getElementById('checkUpdates');
   const updateStatus = document.getElementById('updateStatus');
-  window.rightClickAI.onUpdateProgress?.((progress) => {
+  window.shortcutAI.onUpdateProgress?.((progress) => {
     if (!updateStatus) return;
     const downloaded = (progress.downloaded / 1048576).toFixed(1);
     const total = progress.total
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateBtn.disabled = true;
     if (updateStatus) updateStatus.textContent = 'Memeriksa pembaruan…';
     try {
-      const message = await window.rightClickAI.checkAndInstallUpdate();
+      const message = await window.shortcutAI.checkAndInstallUpdate();
       if (updateStatus) updateStatus.textContent = message;
       if (message.includes('terbaru')) updateBtn.disabled = false;
     } catch (error) {
@@ -114,7 +114,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadSettingsWithRetry(5);
 
   try {
-    const requestedSection = await window.rightClickAI.getSettingsSection?.();
+    const requestedSection = await window.shortcutAI.getSettingsSection?.();
     if (requestedSection) switchSection(requestedSection);
   } catch (_) {
     /* default to Umum */
@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('clearThumbsBtn')?.addEventListener('click', async () => {
     if (!confirm('Hapus semua pratinjau layar? Teks riwayat tetap tersimpan.')) return;
     try {
-      const count = await window.rightClickAI.clearScreenThumbs();
+      const count = await window.shortcutAI.clearScreenThumbs();
       showToast(`${count} pratinjau layar dihapus`);
       if (document.getElementById('section-history').classList.contains('active')) {
         loadHistory(true);
@@ -760,7 +760,7 @@ function bindHistoryToolbarOnce() {
     try {
       const ids = Array.from(historySelected);
       const md = await exportHistory(ids);
-      const r = await window.rightClickAI.saveFileDialog({ defaultName: 'shortcut-ai-export.md', content: md });
+      const r = await window.shortcutAI.saveFileDialog({ defaultName: 'shortcut-ai-export.md', content: md });
       if (r && r.success) showToast(`Ekspor tersimpan: ${r.filePath}`);
     } catch (err) {
       showToast(err.message || 'Ekspor gagal', 'error');
@@ -978,13 +978,13 @@ async function viewHistoryItem(id) {
     modal.querySelector('.history-modal-close').addEventListener('click', close);
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
     modal.querySelector('#hmCopy').addEventListener('click', () => {
-      window.rightClickAI.copyToClipboard(item.response || '');
+      window.shortcutAI.copyToClipboard(item.response || '');
       showToast('Jawaban disalin');
     });
     modal.querySelector('#hmExport').addEventListener('click', async () => {
       try {
         const md = await exportHistory([item.id]);
-        const r = await window.rightClickAI.saveFileDialog({ defaultName: `shortcut-ai-${item.id}.md`, content: md });
+        const r = await window.shortcutAI.saveFileDialog({ defaultName: `shortcut-ai-${item.id}.md`, content: md });
         if (r && r.success) showToast(`Ekspor tersimpan`);
       } catch (e) { showToast(e.message || 'Ekspor gagal', 'error'); }
     });
@@ -996,7 +996,7 @@ async function viewHistoryItem(id) {
         showToast('Konten asli tidak tersedia. Jalankan ulang lewat pintasan.', 'error');
         return;
       }
-      window.rightClickAI.executeAction({
+      window.shortcutAI.executeAction({
         action_id: item.action_id,
         content,
         image_base64: null,

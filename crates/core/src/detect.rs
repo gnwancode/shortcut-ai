@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn json_is_code() {
         assert!(code(
-            "{\n  \"name\": \"shortcutAI\",\n  \"version\": \"0.2.0\"\n}"
+            "{\n  \"name\": \"Shortcut AI\",\n  \"version\": \"0.2.0\"\n}"
         ));
         assert!(code("[{\"a\": 1}, {\"a\": 2}]"));
     }

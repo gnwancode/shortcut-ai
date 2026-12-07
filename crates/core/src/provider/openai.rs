@@ -23,8 +23,8 @@ fn post(provider: &ConfiguredProvider, path: &str, body: &Value) -> RequestBuild
         .json(body);
     match provider.kind {
         Kind::OpenRouter => request
-            .header("HTTP-Referer", "https://rightclick-ai.app")
-            .header("X-Title", "shortcutAI"),
+            .header("HTTP-Referer", "https://github.com/gnwancode/shortcut-ai")
+            .header("X-Title", "Shortcut AI"),
         Kind::OpenCode => request.header("x-opencode-session", "shortcutai-desktop"),
         _ => request,
     }

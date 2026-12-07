@@ -1,18 +1,18 @@
 //! Developer probe: capture a window and print what the engine sees.
 //!
 //! Usage:
-//!   cargo run -p rightclick-context --example probe
-//!   cargo run -p rightclick-context --example probe -- --pid 1234
-//!   cargo run -p rightclick-context --example probe -- --title Notepad --out notepad
+//!   cargo run -p shortcut-context --example probe
+//!   cargo run -p shortcut-context --example probe -- --pid 1234
+//!   cargo run -p shortcut-context --example probe -- --title Notepad --out notepad
 //!
 //! Options: --pid N, --title TEXT, --budget MS, --out PREFIX,
 //!          --no-image, --no-ocr, --redact
 
 use std::time::Instant;
 
-use rightclick_context::context;
-use rightclick_context::foreground;
-use rightclick_context::model::CaptureOptions;
+use shortcut_context::context;
+use shortcut_context::foreground;
+use shortcut_context::model::CaptureOptions;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -114,7 +114,7 @@ fn main() {
 
             let _ = std::fs::write(format!("{out}.txt"), &context.visible_text);
             if let Some(image) = &capture.image {
-                if let Some(jpeg) = rightclick_context::capture::encode_jpeg(image, 1280, 80) {
+                if let Some(jpeg) = shortcut_context::capture::encode_jpeg(image, 1280, 80) {
                     let _ = std::fs::write(format!("{out}.jpg"), &jpeg);
                 }
             }
