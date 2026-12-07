@@ -6,12 +6,14 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.0-amber)
+![Version](https://img.shields.io/badge/Version-1.0.1-amber)
 
-Version 1.0.0 is the stable release: **signed updates** from GitHub
+Version 1.0.1 is a stable patch for 1.0.0: **signed updates** from GitHub
 Releases, an **internal rename** to `shortcut-ai.exe` / `~/.shortcut-ai` with
-automatic migration, plus every 0.7 feature. The foundation stays **Rust + Tauri
-2**, with no local HTTP server and no Python/Node at runtime.
+automatic migration, plus every 0.7 feature. This patch fixes the CI build on
+current Rust and points the updater manifest at direct release assets. The
+foundation stays **Rust + Tauri 2**, with no local HTTP server and no
+Python/Node at runtime.
 
 > **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > NSIS/MSI installers and a portable exe. Windows builds are unsigned, so
@@ -96,9 +98,9 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut.AI_1.0.0_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut.AI_1.0.0_x64_en-US.msi` | MSI installer for managed deployment |
-| `shortcut-ai_1.0.0_x64-portable.zip` | Portable, extract and run |
+| `Shortcut.AI_1.0.1_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut.AI_1.0.1_x64_en-US.msi` | MSI installer for managed deployment |
+| `shortcut-ai_1.0.1_x64-portable.zip` | Portable, extract and run |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
 **"Windows protected your PC"**:
@@ -131,7 +133,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_1.0.0_x64-setup.exe` and `.../msi/Shortcut AI_1.0.0_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_1.0.1_x64-setup.exe` and `.../msi/Shortcut AI_1.0.1_x64_en-US.msi`.
 
 ## Security
 

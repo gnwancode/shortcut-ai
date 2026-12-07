@@ -34,12 +34,36 @@ jobs:
             "Windows protected your PC" — choose More info → Run anyway.
 
             Verify assets with SHA256SUMS.txt. Full notes:
-            https://github.com/gnwancode/shortcut-ai/blob/main/docs/releases/v1.0.0.md
+            https://github.com/gnwancode/shortcut-ai/blob/main/docs/releases/v1.0.1.md
 
             License: GPL-3.0-or-later.
           releaseDraft: false
           prerelease: false
           args: "--bundles nsis,msi"
+
+      - name: Point updater manifest at release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $dir = Join-Path $env:RUNNER_TEMP "updater-manifest"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          gh release download $tag --pattern latest.json --dir $dir --clobber
+          $path = Join-Path $dir "latest.json"
+          $manifest = Get-Content $path -Raw | ConvertFrom-Json
+          $assets = (gh release view $tag --json assets | ConvertFrom-Json).assets
+          foreach ($prop in $manifest.platforms.PSObject.Properties) {
+            if ($prop.Value.url -match '/assets/(\d+)$') {
+              $id = $matches[1]
+              $asset = $assets | Where-Object { $_.apiUrl -match "/assets/$id$" } | Select-Object -First 1
+              if ($asset) {
+                $prop.Value.url = "https://github.com/${{ github.repository }}/releases/download/$tag/$($asset.name)"
+              }
+            }
+          }
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content -Path $path -Encoding utf8NoBOM
+          gh release upload $tag $path --clobber
 
       - name: Create portable zip
         shell: pwsh
