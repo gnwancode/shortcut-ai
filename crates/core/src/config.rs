@@ -5,11 +5,10 @@
 //! to the Windows Credential Manager and `config.json` only stores a marker.
 
 use std::fs;
-use std::path::Path;
 use std::sync::RwLock;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 use crate::paths::AppPaths;
@@ -142,16 +141,6 @@ impl Settings {
             "openrouter" => Some(&mut self.openrouter),
             "opencode" => Some(&mut self.opencode),
             _ => None,
-        }
-    }
-
-    /// Ollama shares the provider surface but has its own config block.
-    pub fn ollama_as_provider(&self) -> ProviderConfig {
-        ProviderConfig {
-            enabled: self.ollama.enabled,
-            api_key: None,
-            base_url: Some(self.ollama.base_url.clone()),
-            default_model: Some(self.ollama.default_model.clone()),
         }
     }
 
@@ -612,15 +601,6 @@ pub fn mask_api_key(key: &str) -> String {
 
 pub fn is_masked(value: &str) -> bool {
     value.contains('•') || value.contains("****")
-}
-
-/// Convert a legacy `provider -> encrypted` map entry into a usable key.
-pub fn legacy_key_map(path: &Path) -> Map<String, Value> {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|value| value.as_object().cloned())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

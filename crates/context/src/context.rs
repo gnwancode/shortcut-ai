@@ -21,18 +21,6 @@ pub fn capture_window(hwnd: isize, options: &CaptureOptions) -> Result<ScreenCap
     capture_window_inner(hwnd, options, None, None, 0)
 }
 
-/// Capture with UI Automation already extracted. The shell runs UIA before the
-/// capsule takes focus (browsers only expose page text while foreground), then
-/// hands the result here to avoid reading the tree twice.
-pub fn capture_window_with_uia(
-    hwnd: isize,
-    options: &CaptureOptions,
-    uia: uia::UiaResult,
-    uia_ms: u64,
-) -> Result<ScreenCapture> {
-    capture_window_inner(hwnd, options, Some((uia, uia_ms)), None, 0)
-}
-
 /// Capture with both UIA and pixels already read, so the capsule can be hidden
 /// while the image is taken and OCR never sees the capsule covering the app.
 #[allow(clippy::too_many_arguments)]

@@ -46,10 +46,10 @@ const ACTION_META = {
 // --- Init ---
 document.addEventListener('DOMContentLoaded', async () => {
   // Register IPC listeners BEFORE any async ops (prevents race condition)
-  window.rightClickAI.onActionData((data) => {
+  window.shortcutAI.onActionData((data) => {
     startStreaming(data);
   });
-  window.rightClickAI.onScreenAction((data) => {
+  window.shortcutAI.onScreenAction((data) => {
     startStreaming(data);
   });
 
@@ -58,8 +58,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   setTimeout(async () => {
     if (streamController) return;
     try {
-      const pendingScreen = await window.rightClickAI.getScreenActionPayload?.();
-      const pending = pendingScreen || (await window.rightClickAI.getActionPayload?.());
+      const pendingScreen = await window.shortcutAI.getScreenActionPayload?.();
+      const pending = pendingScreen || (await window.shortcutAI.getActionPayload?.());
       if (pending && pending.action_id) startStreaming(pending);
     } catch (_) {
       /* nothing pending */
@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Check auto-paste setting
   try {
-    autoPasteEnabled = await window.rightClickAI.getAutoPaste();
+    autoPasteEnabled = await window.shortcutAI.getAutoPaste();
   } catch (e) {
     autoPasteEnabled = false;
   }
@@ -78,14 +78,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Controls
   document.getElementById('closeBtn').addEventListener('click', () => {
     if (streamController) streamController.abort();
-    window.rightClickAI.closeWindow();
+    window.shortcutAI.closeWindow();
   });
 
   document.getElementById('pinBtn').addEventListener('click', () => {
-    window.rightClickAI.togglePin();
+    window.shortcutAI.togglePin();
   });
 
-  window.rightClickAI.onPinState((isPinned) => {
+  window.shortcutAI.onPinState((isPinned) => {
     const pinBtn = document.getElementById('pinBtn');
     pinBtn.textContent = isPinned ? '●' : '⌖';
     pinBtn.style.background = isPinned ? 'var(--accent-subtle)' : 'transparent';
@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!link) return;
     event.preventDefault();
     const url = link.getAttribute('data-href');
-    if (url) window.rightClickAI.openExternal(url);
+    if (url) window.shortcutAI.openExternal(url);
   });
   document.getElementById('stopBtn')?.addEventListener('click', () => {
     if (followUpController) {
@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (streamController) streamController.abort();
-      window.rightClickAI.closeWindow();
+      window.shortcutAI.closeWindow();
     }
     // Ctrl+C to copy
     if ((e.ctrlKey || e.metaKey) && e.key === 'c' && !window.getSelection().toString()) {
@@ -221,7 +221,7 @@ function startStreaming(actionData) {
     // the window that was focused before the popup opened.
     if (autoPasteEnabled && fullText.trim()) {
       setTimeout(() => {
-        window.rightClickAI.pasteToActiveWindow(fullText);
+        window.shortcutAI.pasteToActiveWindow(fullText);
       }, 300);
     }
   };
@@ -569,7 +569,7 @@ function renderMarkdown(text, isStreaming) {
       const idx = parseInt(btn.dataset.codeIdx);
       const code = codeBlocks[idx]?.code;
       if (code) {
-        window.rightClickAI.copyToClipboard(code);
+        window.shortcutAI.copyToClipboard(code);
         btn.textContent = 'Tersalin!';
         btn.classList.add('copied');
         setTimeout(() => {
@@ -690,7 +690,7 @@ function showFooter() {
 function copyResult() {
   if (!fullText) return;
 
-  window.rightClickAI.copyToClipboard(fullText);
+  window.shortcutAI.copyToClipboard(fullText);
 
   const copyBtn = document.getElementById('copyBtn');
   copyBtn.innerHTML = 'Tersalin!';
@@ -707,7 +707,7 @@ async function exportResult() {
   if (!fullText) return;
 
   try {
-    const result = await window.rightClickAI.saveFileDialog({
+    const result = await window.shortcutAI.saveFileDialog({
       defaultName: 'shortcut-ai-result.md',
       content: fullText,
     });
@@ -745,8 +745,8 @@ function showError(message) {
       </div>
     </div>
   `;
-  document.getElementById('errOpenSettings')?.addEventListener('click', () => window.rightClickAI.openSettings('providers'));
-  document.getElementById('errClose')?.addEventListener('click', () => window.rightClickAI.closeWindow());
+  document.getElementById('errOpenSettings')?.addEventListener('click', () => window.shortcutAI.openSettings('providers'));
+  document.getElementById('errClose')?.addEventListener('click', () => window.shortcutAI.closeWindow());
   document.getElementById('retryBtn')?.addEventListener('click', () => {
     if (lastActionData) startStreaming(lastActionData);
   });

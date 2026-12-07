@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use rightclick_core::paths::AppPaths;
+use shortcut_core::paths::AppPaths;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
@@ -17,7 +17,7 @@ pub fn init(paths: &AppPaths) {
 
     let filter = EnvFilter::try_from_env("SHORTCUT_AI_LOG")
         .or_else(|_| EnvFilter::try_from_env("RIGHTCLICK_AI_LOG"))
-        .unwrap_or_else(|_| EnvFilter::new("info,rightclick_core=info"));
+        .unwrap_or_else(|_| EnvFilter::new("info,shortcut_core=info"));
 
     let file_layer = tracing_subscriber::fmt::layer()
         .with_writer(file_appender)

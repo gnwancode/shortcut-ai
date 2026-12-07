@@ -503,7 +503,7 @@ impl App {
         if items.is_empty() {
             return Err(Error::msg("Tidak ada riwayat yang cocok"));
         }
-        let mut out = String::from("# shortcutAI — Exported History\n");
+        let mut out = String::from("# Shortcut AI - Exported History\n");
         for item in items {
             out.push_str(&format!(
                 "\n## {} — {}/{}\n*{}*\n\n",
@@ -530,7 +530,7 @@ impl App {
 
 fn build_client(no_proxy: bool) -> reqwest::Client {
     let mut builder = reqwest::Client::builder()
-        .user_agent(concat!("shortcutAI/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("shortcut-ai/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(20))
         .read_timeout(Duration::from_secs(120));
     if no_proxy {

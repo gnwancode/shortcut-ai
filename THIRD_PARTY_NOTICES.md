@@ -17,7 +17,6 @@ license metadata can be listed with `cargo metadata` or `cargo-deny`.
 | tauri-plugin-single-instance | MIT OR Apache-2.0 | Single instance |
 | tauri-plugin-dialog | MIT OR Apache-2.0 | File dialogs |
 | tauri-plugin-updater | MIT OR Apache-2.0 | Signed updates |
-| tauri-plugin-process | MIT OR Apache-2.0 | Relaunch after update |
 | reqwest | MIT OR Apache-2.0 | HTTP client |
 | tokio | MIT | Async runtime |
 | tokio-util | MIT | Cancellation tokens |
@@ -29,19 +28,27 @@ license metadata can be listed with `cargo metadata` or `cargo-deny`.
 | tracing / tracing-subscriber | MIT | Logging |
 | windows-sys | MIT OR Apache-2.0 | Win32 APIs |
 
+## Android
+
+| Component | License | Use |
+|---|---|---|
+| AndroidX / Jetpack Compose | Apache-2.0 | Android UI |
+| Kotlin / kotlinx.coroutines | Apache-2.0 | Language and async |
+| OkHttp | Apache-2.0 | Provider HTTP client |
+| Google ML Kit Text Recognition | Google ML Kit terms | On-device OCR |
+
 ## Fonts and assets
 
-| Asset | License | Notes |
-|---|---|---|
-| Inter | SIL Open Font License 1.1 | UI font, if bundled |
-| JetBrains Mono | SIL Open Font License 1.1 | Monospace font, if bundled |
-| App icon and wordmark | Shortcut AI brand assets | Not covered by the GPL; see README |
+The UI uses fonts installed with Windows and Android (Segoe UI, Cascadia,
+Roboto). No font files are redistributed. The app icon and wordmark are
+Shortcut AI brand assets and are not covered by the GPL; see README.
 
 ## Services
 
 Shortcut AI talks to the AI provider you configure (OpenAI, Anthropic, Gemini,
 OpenRouter, OpenCode Go, Ollama). Those services are governed by their own
-terms. No provider SDK is bundled; requests use plain HTTP.
+terms. No provider SDK is bundled; requests use plain HTTP. Google ML Kit runs
+on the device and is governed by Google's ML Kit terms.
 
 If you redistribute a build, keep this file and `LICENSE` next to the binary
 and make the corresponding source available as required by the GPL.

@@ -6,14 +6,14 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.1-amber)
+![Version](https://img.shields.io/badge/Version-1.0.2-amber)
+![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Versi 1.0.1 adalah patch stabil untuk 1.0.0: **pembaruan bertanda tangan** dari
-GitHub Releases, **rename internal** ke `shortcut-ai.exe` / `~/.shortcut-ai`
-dengan migrasi otomatis, plus semua fitur 0.7. Patch ini memperbaiki build CI di
-Rust terbaru dan mengarahkan manifest updater ke aset release langsung.
-Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node
-saat runtime.
+Versi 1.0.2 adalah rilis kebersihan untuk investor: **rebrand internal penuh**,
+penghapusan dead code/aset mati, dan “Salin teks” yang kini memakai OCR lokal
+agar tidak menyalin menu jendela. Fondasinya tetap **Rust + Tauri 2**, tanpa
+server HTTP lokal, tanpa Python/Node saat runtime. Android tersedia terpisah di
+[rilis Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
 
 > **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > installer NSIS/MSI dan portable exe. Build Windows belum ditandatangani;
@@ -111,7 +111,7 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 | VS Code | OCR (Electron) | **±457 ms** |
 | Explorer | UIA | **±420 ms** |
 
-Catatan jujur: total RAM tetap didominasi WebView2 (runtime Chromium OS, sama seperti Electron). Keunggulan rewrite: startup ±10×, distribusi ±65× lebih kecil, proses Python 122 MB hilang, dan pintasan 20–30× lebih responsif. Angka bisa direproduksi dengan `scripts/benchmark.ps1` dan `cargo run -p rightclick-context --example probe`.
+Catatan jujur: total RAM tetap didominasi WebView2 (runtime Chromium OS, sama seperti Electron). Keunggulan rewrite: startup ±10×, distribusi ±65× lebih kecil, proses Python 122 MB hilang, dan pintasan 20–30× lebih responsif. Angka bisa direproduksi dengan `scripts/benchmark.ps1` dan `cargo run -p shortcut-context --example probe`.
 
 ## 📥 Instalasi
 
@@ -119,9 +119,10 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut.AI_1.0.1_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `Shortcut.AI_1.0.1_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
-| `shortcut-ai_1.0.1_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+| `Shortcut.AI_1.0.2_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut.AI_1.0.2_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `shortcut-ai_1.0.2_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0) | APK sideload untuk HP Android 12+ |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
 dapat menampilkan **"Windows protected your PC"**:
@@ -166,8 +167,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_1.0.1_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_1.0.1_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_1.0.2_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_1.0.2_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -212,7 +213,7 @@ cargo test --workspace
 Probe context engine:
 
 ```bash
-cargo run -p rightclick-context --example probe -- --title Notepad
+cargo run -p shortcut-context --example probe -- --title Notepad
 ```
 
 Detail teknis dan batasan: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.md).
@@ -227,21 +228,14 @@ src/                  frontend (pages, js, styles)
 android/              aplikasi Android sideload (Kotlin + Compose)
 docs/screenshots/     screenshot UI
 docs/SCREEN_CONTEXT.md  desain, pengukuran, batasan
-AUDIT.md              audit baseline Python/Electron
-LEGACY.md             implementasi lama
 ```
 
-## 📱 Android (v1.1, sideload)
+## 📱 Android (v1.2, sideload)
 
 Bubble mengambang + MediaProjection + ML Kit OCR, tanpa Accessibility Service.
 Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
-APK ditandatangani dan dipublikasikan lewat release `android-v1.1.1`.
-
-## 🗂 Legacy
-
-Implementasi Python + Electron lama sudah dihapus dari working tree dan
-diarsipkan di tag Git `legacy-python-electron`. Tidak dipakai oleh `start.bat`
-versi ini. Lihat [LEGACY.md](LEGACY.md).
+APK ditandatangani dan dipublikasikan lewat
+[release Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
 
 ## 📄 Lisensi
 

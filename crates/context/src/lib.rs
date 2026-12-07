@@ -1,4 +1,4 @@
-//! Screen context capture for the shortcutAI desktop assistant.
+//! Screen context capture for the Shortcut AI desktop assistant.
 //!
 //! The engine is deliberately **on-demand**: it reads the active window only
 //! when the user presses the screen hotkey. It combines, in order:

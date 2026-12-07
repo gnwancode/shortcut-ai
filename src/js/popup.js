@@ -27,7 +27,7 @@ const LANGUAGES = [
 // --- Init ---
 document.addEventListener('DOMContentLoaded', async () => {
   // Register IPC listener BEFORE any async ops (prevents race condition)
-  window.rightClickAI.onClipboardData(async (data) => {
+  window.shortcutAI.onClipboardData(async (data) => {
     // New selection: drop any prompt/language state from the previous show.
     const input = document.getElementById('askAiInput');
     if (input) input.value = '';
@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Fallback for the very first show: the event may fire before this listener
   // exists because the window is pre-created at startup.
   try {
-    const pending = await window.rightClickAI.getClipboardPayload?.();
+    const pending = await window.shortcutAI.getClipboardPayload?.();
     if (pending) {
       clipboardData = pending;
       await processClipboard(pending);
@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Auto-paste checkbox
   const autoPasteCheckbox = document.getElementById('autoPasteCheck');
   try {
-    autoPasteCheckbox.checked = await window.rightClickAI.getAutoPaste();
+    autoPasteCheckbox.checked = await window.shortcutAI.getAutoPaste();
   } catch (e) {
     autoPasteCheckbox.checked = false;
   }
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // First-run setup card
   document.getElementById('setupOpen').addEventListener('click', () => {
-    window.rightClickAI.openSettings('providers');
+    window.shortcutAI.openSettings('providers');
   });
   document.getElementById('setupLater').addEventListener('click', async () => {
     try {
@@ -125,12 +125,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // While the first-run setup card replaces the action list, only Esc works.
     if (document.getElementById('setupCard').style.display === 'flex') {
-      if (e.key === 'Escape') window.rightClickAI.closeWindow();
+      if (e.key === 'Escape') window.shortcutAI.closeWindow();
       return;
     }
 
     if (e.key === 'Escape') {
-      window.rightClickAI.closeWindow();
+      window.shortcutAI.closeWindow();
       return;
     }
 
@@ -414,7 +414,7 @@ function executeSelectedAction(actionId, targetLang = null) {
     user_prompt: null,
   };
 
-  window.rightClickAI.executeAction(actionData);
+  window.shortcutAI.executeAction(actionData);
 }
 
 // --- Ask AI ---
@@ -432,7 +432,7 @@ function sendAskAI() {
     user_prompt: prompt,
   };
 
-  window.rightClickAI.executeAction(actionData);
+  window.shortcutAI.executeAction(actionData);
 }
 
 function showSetup() {
@@ -472,7 +472,7 @@ function showPopupError(message) {
   const button = document.createElement('button');
   button.className = 'btn btn-ghost';
   button.textContent = 'Buka Pengaturan';
-  button.addEventListener('click', () => window.rightClickAI.openSettings('providers'));
+  button.addEventListener('click', () => window.shortcutAI.openSettings('providers'));
   wrap.appendChild(icon);
   wrap.appendChild(text);
   wrap.appendChild(button);

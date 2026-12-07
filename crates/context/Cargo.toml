@@ -1,5 +1,5 @@
 [package]
-name = "rightclick-context"
+name = "shortcut-context"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

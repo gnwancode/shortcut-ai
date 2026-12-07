@@ -1,4 +1,4 @@
-//! shortcutAI core — configuration, prompts, detection, history and AI providers.
+//! Shortcut AI core — configuration, prompts, detection, history and AI providers.
 //!
 //! This crate is UI-agnostic. The Tauri application in `src-tauri` is a thin
 //! shell around [`App`].
