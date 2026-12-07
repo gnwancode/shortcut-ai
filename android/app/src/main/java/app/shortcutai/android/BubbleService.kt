@@ -653,7 +653,9 @@ class BubbleService : Service() {
         .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
         .replace(Regex("__(.+?)__"), "$1")
         .replace(Regex("`([^`]+)`"), "$1")
-        .replace(Regex("(?m)^\\s*[-*]\\s+"), "? ")
+        .replace(Regex("(?m)^#{1,6}\\s+"), "")
+        .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
+        .replace(Regex("(?m)^\\?\\s+"), "• ")
 
     private fun setStatus(text: String) {
         statusText?.text = text
@@ -828,6 +830,12 @@ private class RegionView(
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
+    private val hint = Paint().apply {
+        color = Color.WHITE
+        textSize = 44f
+        textAlign = Paint.Align.CENTER
+        isAntiAlias = true
+    }
     private var startX = 0f
     private var startY = 0f
     private var selection: Rect? = null
@@ -835,6 +843,7 @@ private class RegionView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dim)
+        canvas.drawText("Tarik kotak untuk memilih area", width / 2f, 180f, hint)
         selection?.let {
             canvas.drawRect(it, fill)
             canvas.drawRect(it, border)

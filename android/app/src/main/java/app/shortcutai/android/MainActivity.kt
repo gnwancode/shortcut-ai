@@ -727,6 +727,8 @@ private fun plainText(value: String): String = value
     .replace(Regex("__(.+?)__"), "$1")
     .replace(Regex("`([^`]+)`"), "$1")
     .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
+    .replace(Regex("(?m)^#{1,6}\\s+"), "")
+    .replace(Regex("(?m)^\\?\\s+"), "• ")
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
