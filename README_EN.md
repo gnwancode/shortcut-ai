@@ -181,9 +181,9 @@ limits and build steps are in [android/README.md](android/README.md). The signed
 APK is published through the
 [Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
 
-| Bubble | Vision / panel |
+| Action panel | Vision / panel |
 |---|---|
-| ![Android bubble](docs/screenshots/android-home.png) | ![Android panel](docs/screenshots/android-panel.png) |
+| ![Android panel](docs/screenshots/android-home.png) | ![Android vision](docs/screenshots/android-panel.png) |
 
 ## License
 
