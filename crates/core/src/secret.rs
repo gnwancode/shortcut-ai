@@ -205,6 +205,7 @@ mod platform {
         String::from_utf16_lossy(std::slice::from_raw_parts(value, length))
     }
 
+    #[allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
     fn decode_blob(blob: &[u8]) -> String {
         if blob.len() >= 2 && blob[0] == 0xFF && blob[1] == 0xFE {
             return decode_utf16le(&blob[2..]);
@@ -216,6 +217,7 @@ mod platform {
         String::from_utf8_lossy(blob).into_owned()
     }
 
+    #[allow(unknown_lints, clippy::chunks_exact_to_as_chunks)]
     fn decode_utf16le(bytes: &[u8]) -> String {
         let units: Vec<u16> = bytes
             .chunks_exact(2)
