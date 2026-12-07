@@ -96,8 +96,8 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut AI_1.0.0_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut AI_1.0.0_x64_en-US.msi` | MSI installer for managed deployment |
+| `Shortcut.AI_1.0.0_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut.AI_1.0.0_x64_en-US.msi` | MSI installer for managed deployment |
 | `shortcut-ai_1.0.0_x64-portable.zip` | Portable, extract and run |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
