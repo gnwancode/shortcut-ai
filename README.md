@@ -6,12 +6,14 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.0-amber)
+![Version](https://img.shields.io/badge/Version-1.0.1-amber)
 
-Versi 1.0.0 adalah rilis stabil: **pembaruan bertanda tangan** dari GitHub
-Releases, **rename internal** ke `shortcut-ai.exe` / `~/.shortcut-ai` dengan migrasi
-otomatis, plus semua fitur 0.7. Fondasinya tetap **Rust + Tauri 2**, tanpa server
-HTTP lokal, tanpa Python/Node saat runtime.
+Versi 1.0.1 adalah patch stabil untuk 1.0.0: **pembaruan bertanda tangan** dari
+GitHub Releases, **rename internal** ke `shortcut-ai.exe` / `~/.shortcut-ai`
+dengan migrasi otomatis, plus semua fitur 0.7. Patch ini memperbaiki build CI di
+Rust terbaru dan mengarahkan manifest updater ke aset release langsung.
+Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node
+saat runtime.
 
 > **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > installer NSIS/MSI dan portable exe. Build Windows belum ditandatangani;
@@ -117,9 +119,9 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut.AI_1.0.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `Shortcut.AI_1.0.0_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
-| `shortcut-ai_1.0.0_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+| `Shortcut.AI_1.0.1_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut.AI_1.0.1_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `shortcut-ai_1.0.1_x64-portable.zip` | Portable, ekstrak lalu jalankan |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
 dapat menampilkan **"Windows protected your PC"**:
@@ -164,8 +166,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_1.0.0_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_1.0.0_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_1.0.1_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_1.0.1_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
