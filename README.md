@@ -6,11 +6,12 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-0.7.0-amber)
+![Version](https://img.shields.io/badge/Version-1.0.0-amber)
 
-Versi 0.7.0 menambahkan **Salin teks layar**, **Terjemahkan Layar**, pesan error
-provider yang lebih jelas, serta **token & biaya** di jendela hasil (jika provider melaporkan). Fondasinya
-tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
+Versi 1.0.0 adalah rilis stabil: **pembaruan bertanda tangan** dari GitHub
+Releases, **rename internal** ke `shortcut-ai.exe` / `~/.shortcut-ai` dengan migrasi
+otomatis, plus semua fitur 0.7. Fondasinya tetap **Rust + Tauri 2**, tanpa server
+HTTP lokal, tanpa Python/Node saat runtime.
 
 > **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > installer NSIS/MSI dan portable exe. Build Windows belum ditandatangani;
@@ -95,8 +96,8 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 | Runtime WebView2 | Chromium Electron (tidak diukur) | 294–380 MB (1–2 renderer) |
 | Startup → tray siap | 5.4 s import backend | **0.51 s** warm · **0.72 s** first run |
 | Pintasan → popup | 369-457 ms (spawn PowerShell) | **12-20 ms** |
-| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±6.6 MB** |
-| Installer | - | **±2.46 MB** (NSIS) · **±3.33 MB** (MSI) |
+| Dependensi runtime | 103 MB venv + 292 MB node_modules | **binary ±8.2 MB** |
+| Installer | - | **±2.99 MB** (NSIS) · **±5.57 MB** (MSI) |
 
 ### Kapsul Layar (release)
 
@@ -116,9 +117,9 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut AI_0.7.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `Shortcut AI_0.7.0_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
-| `shortcut-ai_0.7.0_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+| `Shortcut AI_1.0.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut AI_1.0.0_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `shortcut-ai_1.0.0_x64-portable.zip` | Portable, ekstrak lalu jalankan |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
 dapat menampilkan **"Windows protected your PC"**:
@@ -138,12 +139,12 @@ Prasyarat: **Windows 10/11** (WebView2 terpasang), **Rust 1.80+** bila build dar
 start.bat
 ```
 
-`start.bat` memakai `target\release\rightclick-ai.exe` bila ada, lalu `dist\rightclick-ai.exe`, atau build release lebih dulu.
+`start.bat` memakai `target\release\shortcut-ai.exe` bila ada, lalu `dist\shortcut-ai.exe`, atau build release lebih dulu.
 
 Manual:
 
 ```bash
-cargo run --release -p rightclick-ai
+cargo run --release -p shortcut-ai
 ```
 
 Development:
@@ -163,8 +164,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_0.7.0_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_0.7.0_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_1.0.0_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_1.0.0_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -173,6 +174,7 @@ target/release/bundle/msi/Shortcut AI_0.7.0_x64_en-US.msi
 - **CSP ketat** dan capability minimal.
 - **Link output AI** hanya `http`, `https`, `mailto`; dibuka lewat shell OS, bukan child webview.
 - **API key** di Windows Credential Manager (DPAPI), tidak pernah ditulis ke `config.json`.
+- **Pembaruan bertanda tangan**: artifact diverifikasi dengan kunci publik minisign di aplikasi; checksum build tetap diterbitkan.
 - **Kapsul Layar on-demand**: tidak ada tangkapan background; tangkapan hanya saat pintasan; tidak ada network sampai aksi dipilih.
 - **Denylist app** + deteksi field password UIA + penyamaran API key/bearer/email/kartu (Luhn).
 - **Prompt injection**: konteks layar dibungkus `<screen_context>` dan ditandai sebagai data tidak tepercaya; tidak bisa memicu tool otomatis.
@@ -180,17 +182,20 @@ target/release/bundle/msi/Shortcut AI_0.7.0_x64_en-US.msi
 
 ## 💾 Data & migrasi
 
-Semua di `~/.rightclick-ai` (nama internal dipertahankan agar upgrade 0.4 → 0.5 tidak kehilangan data; override `RIGHTCLICK_AI_DATA`):
+Semua di `~/.shortcut-ai` (v1.0 memindahkan `~/.rightclick-ai` otomatis; override `SHORTCUT_AI_DATA`, nama lama `RIGHTCLICK_AI_DATA` masih dibaca):
 
 | File | Kompatibilitas |
 |---|---|
 | `config.json` | Bentuk lama + field screen baru; API key tetap placeholder |
-| `custom_prompts.json` | Prompt lama + 7 aksi layar baru (migrasi otomatis) |
+| `custom_prompts.json` | Prompt lama + 8 aksi layar baru (migrasi otomatis) |
 | `history.db` | Skema lama + kolom `source/app/title/url` + tabel `screen_thumbs` |
-| Credential Manager | Target `rightclick-ai` / `provider@rightclick-ai` (UTF-16LE) |
+| Credential Manager | Target `shortcut-ai` / `provider@shortcut-ai`; entri lama `rightclick-ai` dimigrasikan sekali (UTF-16LE) |
 | `keys.json` + `.encryption_key` | Fernet lama didekripsi sekali lalu dipindah ke vault |
 
 Tidak perlu memasukkan ulang kunci API. Riwayat layar menyimpan teks + metadata; pratinjau terenkripsi 24 jam.
+
+Jika folder lama tidak bisa dipindahkan, v1.0 menyalin isinya dan membiarkan
+folder lama sebagai cadangan. Log lama `RIGHTCLICK_AI_LOG` masih dibaca.
 
 ## 🧪 Development
 
@@ -200,7 +205,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**70 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**72 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 
@@ -217,11 +222,18 @@ crates/core/          library Rust (UI-agnostic)
 crates/context/       screen context engine + probe
 src-tauri/            aplikasi Tauri + Win32 glue
 src/                  frontend (pages, js, styles)
+android/              aplikasi Android sideload (Kotlin + Compose)
 docs/screenshots/     screenshot UI
 docs/SCREEN_CONTEXT.md  desain, pengukuran, batasan
 AUDIT.md              audit baseline Python/Electron
 LEGACY.md             implementasi lama
 ```
+
+## 📱 Android (v1.1, sideload)
+
+Bubble mengambang + MediaProjection + ML Kit OCR, tanpa Accessibility Service.
+Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
+APK ditandatangani dan dipublikasikan lewat release `android-v1.1.0`.
 
 ## 🗂 Legacy
 

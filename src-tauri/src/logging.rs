@@ -15,7 +15,8 @@ pub fn init(paths: &AppPaths) {
     // shortly after start (the non-blocking guard is never dropped in a static).
     let file_appender = tracing_appender::rolling::daily(&log_dir, "app.log");
 
-    let filter = EnvFilter::try_from_env("RIGHTCLICK_AI_LOG")
+    let filter = EnvFilter::try_from_env("SHORTCUT_AI_LOG")
+        .or_else(|_| EnvFilter::try_from_env("RIGHTCLICK_AI_LOG"))
         .unwrap_or_else(|_| EnvFilter::new("info,rightclick_core=info"));
 
     let file_layer = tracing_subscriber::fmt::layer()

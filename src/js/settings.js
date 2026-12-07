@@ -68,6 +68,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.rightClickAI.openExternal('https://github.com/gnwancode/shortcut-ai/blob/main/LICENSE');
   });
 
+  const updateBtn = document.getElementById('checkUpdates');
+  const updateStatus = document.getElementById('updateStatus');
+  window.rightClickAI.onUpdateProgress?.((progress) => {
+    if (!updateStatus) return;
+    const downloaded = (progress.downloaded / 1048576).toFixed(1);
+    const total = progress.total
+      ? ` / ${(progress.total / 1048576).toFixed(1)} MB`
+      : '';
+    updateStatus.textContent = `Mengunduh ${downloaded}${total}…`;
+  });
+  updateBtn?.addEventListener('click', async () => {
+    updateBtn.disabled = true;
+    if (updateStatus) updateStatus.textContent = 'Memeriksa pembaruan…';
+    try {
+      const message = await window.rightClickAI.checkAndInstallUpdate();
+      if (updateStatus) updateStatus.textContent = message;
+      if (message.includes('terbaru')) updateBtn.disabled = false;
+    } catch (error) {
+      if (updateStatus) updateStatus.textContent = error?.message || String(error);
+      updateBtn.disabled = false;
+    }
+  });
+
   // Sidebar navigation
   document.querySelectorAll('.sidebar-item').forEach(item => {
     item.tabIndex = 0;

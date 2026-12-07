@@ -3,7 +3,7 @@
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\benchmark.ps1
 
 param(
-    [string]$Exe = "target\release\rightclick-ai.exe"
+    [string]$Exe = "target\release\shortcut-ai.exe"
 )
 
 $ErrorActionPreference = "Stop"

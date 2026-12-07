@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Shortcut AI",
-  "version": "0.7.0",
+  "mainBinaryName": "shortcut-ai",
+  "version": "1.0.0",
   "identifier": "app.shortcutai.desktop",
   "build": {
     "frontendDist": "../src"
@@ -16,6 +17,8 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
+    "createUpdaterArtifacts": true,
+    "licenseFile": "../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -24,8 +27,17 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/installer-hooks.nsh"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ0RkY2RDBGRDNCMTRDOTYKUldTV1RMSFREMjMvMURBdTY0SWVqb0F4cGFnaWYrRlU5TWNrZEc1Q210V2lhMXMwQ045Z0dNOHkK",
+      "endpoints": [
+        "https://github.com/gnwancode/shortcut-ai/releases/latest/download/latest.json"
+      ]
     }
   }
 }

@@ -40,6 +40,7 @@
 
     // Settings
     getAutoPaste: () => call('get_auto_paste'),
+    checkAndInstallUpdate: () => call('check_and_install_update'),
 
     // File dialog (returns the legacy { success, filePath } shape)
     saveFileDialog: async (opts) => {
@@ -105,6 +106,9 @@
     },
     onScreenAction: (callback) => {
       listen('screen-action', (event) => callback(event.payload));
+    },
+    onUpdateProgress: (callback) => {
+      listen('update-progress', (event) => callback(event.payload));
     },
   };
 })();
