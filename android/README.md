@@ -1,44 +1,49 @@
-# Shortcut AI for Android (v1.1)
+# Shortcut AI for Android (v1.2)
 
-Sideload-only companion app: a floating bubble that reads the screen with
-MediaProjection + ML Kit OCR and asks an OpenAI-compatible provider for help.
+Sideload-only companion app and the primary mobile client: a floating bubble that
+reads the screen with MediaProjection + ML Kit OCR, optionally sends the image to
+a vision model, and keeps short conversations on-device.
+
 No Accessibility Service, no Play Store, no background screen recording.
 
-## What works
+## Highlights
 
-- Floating bubble over other apps (manual start from the app).
-- One MediaProjection consent per session; the projection ends when the bubble
-  service stops or Android revokes it.
-- Local OCR with ML Kit; the bubble hides itself before capture so it does not
-  read its own UI.
-- Actions: read screen text, summarize, translate, explain, ask follow-up.
-- OpenAI-compatible `/chat/completions` providers. Defaults to OpenCode Go
-  (`https://opencode.ai/zen/go/v1`, `claude-haiku-5-5`) and also works with
-  OpenAI, OpenRouter, or a LAN Ollama endpoint (cleartext is allowed for local
-  testing).
-- API key encrypted with Android Keystore AES-GCM; settings and history stay on
-  the device.
-- Local history (SQLite) with clear action.
+- **Floating bubble** over other apps, draggable, with a compact action panel.
+- **Region capture** — drag a rectangle and analyse only that area.
+- **Vision** — send the screenshot to an OpenAI-compatible, Anthropic, or Gemini
+  vision model.
+- **Streaming answers** with a real **Stop** button; one HTTP call at a time.
+- **Voice input** (Android SpeechRecognizer) and **read aloud** (TTS).
+- **Share target** — share text from another app into Shortcut AI.
+- **History** with search, favourites, delete, and Markdown export/share.
+- **Incognito** mode: answers are not written to history.
+- **Local redaction** of API keys, emails and Luhn-valid card numbers before any
+  provider call.
+- **Signed in-app updater** — checks GitHub Releases, downloads the APK, verifies
+  `SHA256SUMS.txt`, then opens the Android installer.
+- OpenAI-compatible (default OpenCode Go), Anthropic, and Gemini providers.
+- API key encrypted with Android Keystore AES-GCM.
+- `minSdk 31` (Android 12+), arm64 phone recommended.
 
 ## Requirements
 
-- Android 12+ (`minSdk 31`), arm64 phone recommended.
+- Android 12+.
 - "Display over other apps" permission.
+- Microphone permission for voice input (optional).
 - Notification permission on Android 13+.
-- Battery optimization exemption recommended on Xiaomi/Oppo/Vivo/Samsung; OEM
-  task killers otherwise stop the bubble.
-- MediaProjection consent prompt every time you start the bubble.
+- Battery optimization exemption recommended on Xiaomi/Oppo/Vivo/Samsung.
+- MediaProjection consent every time the bubble starts.
 
 ## Build
 
-The project uses Gradle Kotlin DSL and AGP 8.7.3. With Android SDK and JDK 17:
+Gradle Kotlin DSL + AGP 8.7.3. With Android SDK and JDK 17:
 
 ```bash
 cd android
 gradle assembleDebug
 ```
 
-Release signing is configured through environment variables:
+Release signing uses environment variables:
 
 ```
 ANDROID_KEYSTORE_PATH
@@ -49,19 +54,22 @@ ANDROID_KEY_PASSWORD
 
 Without them, `assembleRelease` produces an unsigned APK. The GitHub Actions
 workflow `.github/workflows/android.yml` builds and signs the APK from repository
-secrets, then attaches it to an `android-v*` release.
+secrets, then attaches it to an `android-v*` prerelease. Android releases are
+prereleases so the desktop updater’s `releases/latest/latest.json` is not
+shadowed.
 
 ## Security and privacy
 
-- Screen content is captured only after you tap an action.
-- OCR text is sent to the provider you configure; it is not sent anywhere else.
-- The API key is never written in plaintext.
-- `allowBackup=false` so the encrypted key is not backed up to Google.
+- Screen content is captured only after an explicit action.
+- OCR runs locally; only the OCR text or a downscaled JPEG is sent to the
+  provider you configure.
+- The API key is never written in plaintext; `allowBackup=false`.
 - This is a personal sideload build: review the source before installing.
 
 ## Known limits
 
-- No continuous streaming/translation; each action is one capture.
 - Secure/DRM windows appear black to MediaProjection.
+- Voice recognition depends on the phone’s speech service and language pack.
 - Some OEMs require locking the app in the recent-apps list.
-- The bubble cannot read its own panel; it hides for ~180 ms before capture.
+- The bubble hides for ~180 ms before capture so it does not read its own UI.
+- In-app updates require “install unknown apps” permission for Shortcut AI.

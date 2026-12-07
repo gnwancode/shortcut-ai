@@ -67,11 +67,12 @@ jobs:
             Sideload APK for personal use. Not on Google Play.
 
             - Bubble overlay + MediaProjection capture per session
+            - Region capture, vision model, streaming stop, voice + TTS
             - ML Kit OCR, no Accessibility Service
             - API key encrypted with Android Keystore
-            - Provider: OpenAI-compatible chat completions (OpenCode Go default)
-            - v1.1.1: hide bubble while panel is open, strip Markdown markers,
-              pan panel above the keyboard
+            - History search/favorites/export, incognito, redaction
+            - Signed in-app APK updater via GitHub Releases
+            - OpenAI-compatible (OpenCode Go default), Anthropic, Gemini
 
             Install with `adb install -r shortcut-ai-android-1.2.0.apk` or open the
             APK on the phone. Allow "install unknown apps" for your file manager.
