@@ -77,8 +77,8 @@ Capture uses `BitBlt` (reliable for Chromium/GPU) with a `PrintWindow` fallback;
 | WebView2 runtime | Chromium in Electron (not measured) | **294–380 MB** (1–2 renderers) |
 | Startup → tray ready | 5.4 s backend import | **0.51 s** warm · **0.72 s** first run |
 | Hotkey → popup | 369–457 ms (PowerShell spawn) | **12–20 ms** |
-| Runtime deps | 103 MB venv + 292 MB node_modules | **~6.6 MB binary** |
-| Installer | — | **~2.99 MB** (NSIS) · **~5.57 MB** (MSI) |
+| Runtime deps | 103 MB venv + 292 MB node_modules | **~8.0 MB binary** |
+| Installer | — | **~3.10 MB** (NSIS) · **~4.13 MB** (MSI) |
 
 ### Context Capsule (release)
 
