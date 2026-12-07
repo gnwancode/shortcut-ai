@@ -57,3 +57,7 @@ graphify-out/
 
 # Playwright MCP artifacts
 .playwright-mcp/
+
+# Context probe output
+probe.txt
+probe.jpg
