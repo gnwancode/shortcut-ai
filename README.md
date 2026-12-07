@@ -237,9 +237,9 @@ Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
 APK ditandatangani dan dipublikasikan lewat
 [release Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
 
-| Bubble | Vision / panel |
+| Panel aksi | Vision / panel |
 |---|---|
-| ![Android bubble](docs/screenshots/android-home.png) | ![Android panel](docs/screenshots/android-panel.png) |
+| ![Android panel](docs/screenshots/android-home.png) | ![Android vision](docs/screenshots/android-panel.png) |
 
 ## 📄 Lisensi
 
