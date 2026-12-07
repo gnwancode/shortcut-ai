@@ -1,5 +1,6 @@
 package app.shortcutai.android
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,11 +8,16 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -19,12 +25,18 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -36,6 +48,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -47,6 +60,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.min
@@ -70,12 +85,18 @@ class BubbleService : Service() {
     private var resultText: TextView? = null
     private var statusText: TextView? = null
     private var askInput: EditText? = null
+    private var stopButton: TextView? = null
 
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var stopping = false
     private var busy = false
+    private var lastBitmap: Bitmap? = null
+    private var currentCall: Call? = null
+    private var regionOverlay: View? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
     private val conversation = mutableListOf<ChatMessage>()
     private val history by lazy { HistoryStore(this) }
     private val recognizer by lazy {
@@ -116,9 +137,17 @@ class BubbleService : Service() {
 
     override fun onDestroy() {
         stopping = true
+        currentCall?.cancel()
         scope.cancel()
         removeOverlays()
+        removeRegionOverlay()
         releaseProjection()
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        tts?.shutdown()
+        tts = null
+        lastBitmap?.recycle()
+        lastBitmap = null
         history.close()
         recognizer.close()
         super.onDestroy()
@@ -347,9 +376,27 @@ class BubbleService : Service() {
         val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row2.addView(button("Terjemahkan") { handleAction("translate") }, weight())
         row2.addView(button("Jelaskan") { handleAction("explain") }, weight())
+        val row3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row3.addView(button("Vision") { handleAction("vision") }, weight())
+        row3.addView(button("Area") { chooseRegion() }, weight())
+        val row4 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row4.addView(button("🎤 Suara") { startVoiceInput() }, weight())
+        row4.addView(button("🔊 Bacakan") { speakResult() }, weight())
         grid.addView(row1)
         grid.addView(row2)
+        grid.addView(row3)
+        grid.addView(row4)
         card.addView(grid)
+
+        stopButton = actionText("Hentikan").apply {
+            visibility = View.GONE
+            background = rounded(0x33FF5C5C, dp(12), 0x66FF5C5C)
+            setOnClickListener {
+                currentCall?.cancel()
+                setStatus("Menghentikan…")
+            }
+        }
+        card.addView(stopButton)
 
         val askRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -418,12 +465,15 @@ class BubbleService : Service() {
     }
 
     private fun closePanel() {
+        currentCall?.cancel()
+        removeRegionOverlay()
         panel?.let { runCatching { windowManager.removeView(it) } }
         panel = null
         resultScroll = null
         resultText = null
         statusText = null
         askInput = null
+        stopButton = null
         bubble?.visibility = View.VISIBLE
     }
 
@@ -436,37 +486,29 @@ class BubbleService : Service() {
 
     // ---- Capture + OCR -----------------------------------------------------------
 
-    private suspend fun captureScreenText(): String {
+    private suspend fun captureBitmap(): Bitmap {
         val reader = imageReader ?: error("Rekam layar belum aktif. Mulai ulang bubble dari aplikasi.")
         val wasPanelVisible = panel != null
         bubble?.visibility = View.INVISIBLE
         panel?.visibility = View.INVISIBLE
         delay(180)
-
-        val bitmap = try {
-            withContext(Dispatchers.IO) { readLatestBitmap(reader) }
-        } finally {
-            // Keep the bubble hidden while the panel is open; otherwise it
-            // overlaps the panel in the top-right corner.
-            if (wasPanelVisible) {
-                panel?.visibility = View.VISIBLE
-            } else {
-                bubble?.visibility = View.VISIBLE
-            }
-        }
-
         return try {
-            withContext(Dispatchers.IO) {
-                val result = Tasks.await(
-                    recognizer.process(InputImage.fromBitmap(bitmap, 0)),
-                    25,
-                    TimeUnit.SECONDS
-                )
-                result.text.trim()
-            }
+            val bitmap = withContext(Dispatchers.IO) { readLatestBitmap(reader) }
+            lastBitmap?.recycle()
+            lastBitmap = bitmap
+            bitmap
         } finally {
-            bitmap.recycle()
+            if (wasPanelVisible) panel?.visibility = View.VISIBLE else bubble?.visibility = View.VISIBLE
         }
+    }
+
+    private suspend fun ocr(bitmap: Bitmap): String = withContext(Dispatchers.IO) {
+        val result = Tasks.await(
+            recognizer.process(InputImage.fromBitmap(bitmap, 0)),
+            25,
+            TimeUnit.SECONDS
+        )
+        Privacy.redact(result.text.trim())
     }
 
     private fun readLatestBitmap(reader: ImageReader): Bitmap {
@@ -496,51 +538,90 @@ class BubbleService : Service() {
         error("Layar belum siap. Coba lagi.")
     }
 
+    private fun crop(source: Bitmap, rect: Rect): Bitmap {
+        val left = rect.left.coerceIn(0, source.width - 1)
+        val top = rect.top.coerceIn(0, source.height - 1)
+        val right = rect.right.coerceIn(left + 1, source.width)
+        val bottom = rect.bottom.coerceIn(top + 1, source.height)
+        return Bitmap.createBitmap(source, left, top, right - left, bottom - top)
+    }
+
     // ---- Actions -----------------------------------------------------------------
 
-    private fun handleAction(action: String, question: String? = null) {
+    private fun handleAction(
+        action: String,
+        question: String? = null,
+        bitmapOverride: Bitmap? = null,
+        region: Rect? = null
+    ) {
         if (busy) {
             toast("Tunggu permintaan sebelumnya")
             return
         }
         busy = true
-        setStatus(if (action == "read") "Membaca layar…" else "Membaca layar lalu menghubungi provider…")
+        currentCall = null
+        stopButton?.visibility = View.VISIBLE
+        setStatus(if (action == "read") "Membaca layar?" else "Menghubungi provider?")
         scope.launch {
+            var cropped: Bitmap? = null
             try {
-                val text = captureScreenText()
-                if (text.isBlank()) {
-                    setStatus("Tidak ada teks yang terbaca di layar ini.")
-                    return@launch
+                val base = bitmapOverride ?: captureBitmap()
+                val working = if (region != null) {
+                    crop(base, region).also { cropped = it }
+                } else {
+                    base
                 }
+                val text = if (action == "vision") "" else ocr(working)
                 if (action == "read") {
+                    if (text.isBlank()) {
+                        setStatus("Tidak ada teks yang terbaca di layar ini.")
+                        return@launch
+                    }
                     showResult(text)
-                    setStatus("${text.length} karakter · teks layar")
+                    setStatus("${text.length} karakter ? teks layar")
                     return@launch
                 }
 
                 val followUp = action == "ask" && question != null && conversation.isNotEmpty()
-                val prompt = if (followUp) {
-                    question.orEmpty()
-                } else {
-                    buildPrompt(action, text, question)
-                }
+                val prompt = if (followUp) question.orEmpty() else buildPrompt(action, text, question)
                 if (!followUp) conversation.clear()
-                conversation += ChatMessage("user", prompt)
-                setStatus("Menghubungi ${AppConfig.model(this@BubbleService)}…")
+                val image = if (action == "vision") working else null
+                val requestTurns = conversation.toList() + ChatMessage("user", prompt, image)
+                resultText?.text = ""
+                resultScroll?.visibility = View.VISIBLE
+                setStatus("Menghubungi ${AppConfig.model(this@BubbleService)}?")
 
-                val result = Api.complete(this@BubbleService, conversation.toList())
+                val result = Api.complete(
+                    this@BubbleService,
+                    requestTurns,
+                    onChunk = { chunk -> runOnUiThread { appendResult(chunk) } },
+                    callRef = { currentCall = it }
+                )
+                conversation += ChatMessage("user", prompt)
                 conversation += ChatMessage("assistant", result.text)
                 showResult(result.text)
-                val tokens = result.totalTokens?.let { " · $it token" }.orEmpty()
-                val cost = result.cost?.let { " · $${"%.4f".format(it)}" }.orEmpty()
+                val tokens = result.totalTokens?.let { " ? $it token" }.orEmpty()
+                val cost = result.cost?.takeIf { it > 0 }?.let { " ? $${"%.4f".format(Locale.US, it)}" }.orEmpty()
                 setStatus("Selesai$tokens$cost")
-                history.add(action, text, result.text)
+                if (!AppConfig.incognito(this@BubbleService)) {
+                    history.add(action, text.ifBlank { prompt }, result.text)
+                }
+            } catch (_: ApiCancelledException) {
+                setStatus("Dihentikan")
             } catch (error: Exception) {
                 setStatus(error.message ?: "Terjadi kesalahan")
             } finally {
+                cropped?.recycle()
                 busy = false
+                currentCall = null
+                stopButton?.visibility = View.GONE
             }
         }
+    }
+
+    private fun appendResult(chunk: String) {
+        resultText?.append(chunk)
+        resultScroll?.post { resultScroll?.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun buildPrompt(action: String, screen: String, question: String?): String {
@@ -553,6 +634,9 @@ class BubbleService : Service() {
                     "Berikan hanya hasil terjemahan tanpa penjelasan.\n\n$screen"
             "explain" ->
                 "Jelaskan isi teks layar berikut dengan singkat dan praktis.\n\n$screen"
+            "vision" ->
+                "Jelaskan apa yang terlihat di gambar layar ini. Sebutkan elemen UI penting, " +
+                    "teks yang terbaca, dan potensi masalah atau langkah berikutnya."
             else ->
                 "Konteks layar:\n$screen\n\nPertanyaan: ${question?.trim().orEmpty()}"
         }
@@ -561,6 +645,7 @@ class BubbleService : Service() {
     private fun showResult(text: String) {
         resultText?.text = plainText(text)
         resultScroll?.visibility = View.VISIBLE
+        resultScroll?.post { resultScroll?.fullScroll(View.FOCUS_DOWN) }
     }
 
     /** Light Markdown cleanup so a TextView does not show raw ** markers. */
@@ -568,10 +653,127 @@ class BubbleService : Service() {
         .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
         .replace(Regex("__(.+?)__"), "$1")
         .replace(Regex("`([^`]+)`"), "$1")
-        .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
+        .replace(Regex("(?m)^\\s*[-*]\\s+"), "? ")
 
     private fun setStatus(text: String) {
         statusText?.text = text
+    }
+
+    // ---- Region capture ----------------------------------------------------------
+
+    private fun chooseRegion() {
+        if (busy) return
+        busy = true
+        setStatus("Menyiapkan pemilihan area?")
+        scope.launch {
+            try {
+                val bitmap = captureBitmap()
+                busy = false
+                showRegionOverlay(bitmap)
+            } catch (error: Exception) {
+                busy = false
+                setStatus(error.message ?: "Gagal menyiapkan area")
+            }
+        }
+    }
+
+    private fun showRegionOverlay(bitmap: Bitmap) {
+        removeRegionOverlay()
+        panel?.visibility = View.GONE
+        bubble?.visibility = View.GONE
+        setStatus("Tarik kotak untuk memilih area?")
+        val view = RegionView(this) { rect ->
+            removeRegionOverlay()
+            panel?.visibility = View.VISIBLE
+            if (rect != null && rect.width() > dp(24) && rect.height() > dp(24)) {
+                handleAction("vision", bitmapOverride = bitmap, region = rect)
+            } else {
+                setStatus("Area terlalu kecil ? coba lagi")
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        windowManager.addView(view, params)
+        regionOverlay = view
+    }
+
+    private fun removeRegionOverlay() {
+        regionOverlay?.let { runCatching { windowManager.removeView(it) } }
+        regionOverlay = null
+    }
+
+    // ---- Voice + TTS -------------------------------------------------------------
+
+    private fun startVoiceInput() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            toast("Izinkan mikrofon lewat aplikasi Shortcut AI dulu")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            toast("Speech recognition tidak tersedia di perangkat ini")
+            return
+        }
+        speechRecognizer?.destroy()
+        val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = recognizer
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = setStatus("Mendengarkan?")
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onError(error: Int) = setStatus("Suara tidak dikenali. Coba lagi.")
+            override fun onResults(results: Bundle?) {
+                val text = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    .orEmpty()
+                if (text.isBlank()) {
+                    setStatus("Tidak ada suara yang terbaca")
+                } else {
+                    askInput?.setText(text)
+                    submitQuestion()
+                }
+            }
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+        recognizer.startListening(intent)
+    }
+
+    private fun speakResult() {
+        val text = resultText?.text?.toString()?.trim().orEmpty()
+        if (text.isBlank()) {
+            toast("Belum ada hasil untuk dibacakan")
+            return
+        }
+        val speak = {
+            tts?.language = Locale("id", "ID")
+            tts?.stop()
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "shortcut-ai")
+        }
+        if (tts == null) {
+            tts = TextToSpeech(this) { status ->
+                if (status == TextToSpeech.SUCCESS) speak() else setStatus("TTS tidak tersedia")
+            }
+        } else {
+            speak()
+        }
     }
 
     // ---- Small view helpers ------------------------------------------------------
@@ -612,5 +814,57 @@ class BubbleService : Service() {
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+}
+
+private class RegionView(
+    context: Context,
+    private val onSelected: (Rect?) -> Unit
+) : View(context) {
+    private val dim = Paint().apply { color = 0x99000000.toInt() }
+    private val fill = Paint().apply { color = 0x334F8CFF }
+    private val border = Paint().apply {
+        color = 0xFF8B7CFF.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    private var startX = 0f
+    private var startY = 0f
+    private var selection: Rect? = null
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dim)
+        selection?.let {
+            canvas.drawRect(it, fill)
+            canvas.drawRect(it, border)
+        }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                startX = event.x
+                startY = event.y
+                selection = Rect(event.x.toInt(), event.y.toInt(), event.x.toInt(), event.y.toInt())
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                selection = Rect(
+                    minOf(startX, event.x).toInt(),
+                    minOf(startY, event.y).toInt(),
+                    maxOf(startX, event.x).toInt(),
+                    maxOf(startY, event.y).toInt()
+                )
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                val rect = selection
+                onSelected(
+                    rect?.takeIf { it.width() > 40 && it.height() > 40 }
+                )
+            }
+        }
+        return true
     }
 }
