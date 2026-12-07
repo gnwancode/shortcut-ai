@@ -5,10 +5,17 @@
 ![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange)
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.6.0-amber)
+![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
+![Version](https://img.shields.io/badge/Version-0.7.0-amber)
 
-Version 0.6.0 adds **follow-up in the result window**, configurable **history retention**, and the **Shortcut AI** brand polish. The foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
+Version 0.7.0 adds **Copy screen text**, **Translate Screen**, clearer provider
+error messages, and **token & cost** reporting in the result window when the provider reports it. The
+foundation stays **Rust + Tauri 2**, with no local HTTP server and no Python/Node
+at runtime.
+
+> **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
+> NSIS/MSI installers and a portable exe. Windows builds are unsigned, so
+> SmartScreen will warn on first run. See [SmartScreen notes](#install).
 
 ## Features
 
@@ -17,7 +24,8 @@ Version 0.6.0 adds **follow-up in the result window**, configurable **history re
 - `Ctrl+Shift+S` reads the **active window** (not the whole desktop)
 - UI Automation + local OCR + a screenshot only when an action needs pixels
 - The panel shows **what it sees** before anything is sent
-- Actions: Explain Screen, Summarize, Troubleshoot, Next Step, Draft Reply, Review UI (vision), Ask Screen
+- Actions: Explain Screen, Summarize, Troubleshoot, Next Step, Draft Reply, Review UI (vision), Ask Screen, Translate Screen
+- **Copy screen text** (already redacted, no model call)
 - App denylist (password managers, banking), API key/email/card redaction, "nothing is sent until you choose"
 
 ### 📋 Clipboard actions
@@ -81,6 +89,25 @@ Capture uses `BitBlt` (reliable for Chromium/GPU) with a `PrintWindow` fallback;
 
 Honest note: total RAM is still dominated by WebView2, the Chromium-based OS runtime Electron also uses. The rewrite wins on ~10× faster startup, ~65× smaller distribution, removing the 122 MB Python process, and 20–30× lower hotkey latency.
 
+## Install
+
+Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
+
+| File | Use |
+|---|---|
+| `Shortcut AI_0.7.0_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut AI_0.7.0_x64_en-US.msi` | MSI installer for managed deployment |
+| `shortcut-ai_0.7.0_x64-portable.zip` | Portable, extract and run |
+
+Windows builds are **unsigned**. On first run SmartScreen may show
+**"Windows protected your PC"**:
+
+1. Click **More info**.
+2. Click **Run anyway**.
+
+Verify the SHA-256 checksum published with the release before running the
+installer. The source is public, so you can also build it yourself.
+
 ## Run
 
 Requirements: **Windows 10/11** (WebView2 preinstalled) and **Rust 1.80+** to build.
@@ -103,7 +130,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_0.6.0_x64-setup.exe` and `.../msi/Shortcut AI_0.6.0_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_0.7.0_x64-setup.exe` and `.../msi/Shortcut AI_0.7.0_x64_en-US.msi`.
 
 ## Security
 
@@ -129,7 +156,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**68 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**70 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 
@@ -141,8 +168,17 @@ Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.
 
 ## Legacy
 
-`backend/` (FastAPI) and `electron/` remain as reference and rollback. They are not used by `start.bat`. See [LEGACY.md](LEGACY.md).
+The old Python + Electron implementation was removed from the working tree and
+archived in the `legacy-python-electron` Git tag. It is not used by
+`start.bat`. See [LEGACY.md](LEGACY.md).
 
 ## License
 
-MIT
+Shortcut AI source code is licensed under the **GNU General Public License
+v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE).
+
+The "Shortcut AI" name, logo, icon and wordmark are brand assets and are **not**
+licensed as trademarks by the GPL. Rebuilds may be distributed as long as the
+source is available and the license is preserved.
+
+Third-party dependency licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

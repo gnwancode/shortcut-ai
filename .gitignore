@@ -13,6 +13,8 @@ src-tauri/gen/
 .env.local
 
 # App data (local, contains secrets — never commit)
+.shortcut-ai/
+**/.shortcut-ai/
 .rightclick-ai/
 **/.rightclick-ai/
 **/auth_token
@@ -41,6 +43,14 @@ backend/.venv/
 
 # Logs
 *.log
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/release.jks
+android/*.jks
 
 # Graph analysis
 graphify-out/

@@ -1,57 +1,36 @@
 # Legacy implementation (v0.2.0)
 
-The active application is the Rust + Tauri build in `crates/core/`, `src-tauri/`
-and `src/`.
+The previous Python + Electron implementation is **no longer in the working
+tree**. It is archived in the Git tag `legacy-python-electron` (commit
+`4743d16`) for reference and rollback.
 
-This folder tree still contains the previous implementation for reference and as
-a rollback path:
+## Why it was removed
 
-| Path | What it is | Status |
-|---|---|---|
-| `backend/` | FastAPI server (Python 3.12), SQLite history, 5 provider SDKs | Archived |
-| `electron/` | Electron 35 shell (tray, hotkey, PowerShell paste) | Archived |
-| `backend/tests/` | 28 pytest cases from the old backend | Archived |
+- Python backend: ~121 MB RSS and ~5.4 s just to import modules
+- Runtime footprint: ~103 MB venv + ~292 MB `node_modules`
+- Local HTTP server with a token file, permissive CORS and open `/docs`
+- Foreground-window capture via PowerShell: 369–457 ms per hotkey
 
-## Why it was replaced
+The Rust + Tauri build removes the HTTP surface, uses native Win32 calls, and
+ships as a ~2.5 MB installer.
 
-Measured on the development machine:
+## Inspecting the archive
 
-- Python backend: **121.7 MB** RSS and **5.4 s** just to import modules
-- Foreground-window capture via PowerShell: **369–457 ms** per hotkey
-- Runtime footprint: **103 MB** venv + **292 MB** node_modules
-- A local HTTP server with a token file, `allow_origins=["*"]`, and an
-  unauthenticated `/docs` + `/openapi.json`
-
-The Rust build removes the HTTP surface entirely and uses native Win32 calls for
-clipboard, foreground window and paste.
-
-## Running the old build
-
-Only for comparison. Requires Python 3.10+, Node 18+, and the old dependency
-trees:
-
-```bat
-cd backend
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-python main.py
+```bash
+git show legacy-python-electron:backend/main.py
+git worktree add ../shortcut-ai-legacy legacy-python-electron
 ```
 
-Then, in a second terminal:
+Remove the worktree when done:
 
-```bat
-cd electron
-npm install
-npx electron .
+```bash
+git worktree remove ../shortcut-ai-legacy
 ```
 
 ## Data compatibility
 
-The Rust build reads and migrates the same files (`config.json`,
-`custom_prompts.json`, `history.db`, Credential Manager entries). Running the old
-build afterwards would downgrade the history schema experience but not the data:
-the added `content` column and FTS table are ignored by the Python code.
+The Rust build reads and migrates the old files (`config.json`,
+`custom_prompts.json`, `history.db`, Credential Manager entries). Running the
+legacy build afterwards is not supported; it would see an older schema.
 
-Keep `backend/` and `electron/` out of release artifacts; they are not needed at
-runtime.
+Legacy artifacts were never part of the installer or runtime bundle.

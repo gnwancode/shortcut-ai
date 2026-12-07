@@ -34,11 +34,33 @@ pub fn is_retryable_message(message: &str) -> bool {
 }
 
 pub fn response_error(provider: &str, status: u16, body: &str) -> Error {
-    let snippet = body.trim().replace('\n', " ");
-    Error::msg(format!(
-        "{provider} API error {status}: {}",
-        truncate_chars(&snippet, 400)
-    ))
+    let snippet = truncate_chars(body.trim().replace('\n', " ").as_str(), 240);
+    let detail = if snippet.is_empty() {
+        String::new()
+    } else {
+        format!(" Detail: {snippet}")
+    };
+    let message = match status {
+        401 | 403 => format!(
+            "Kunci API {provider} tidak valid atau tidak punya akses. Periksa kembali di Pengaturan → Provider AI."
+        ),
+        404 if body.to_ascii_lowercase().contains("model") => format!(
+            "Model tidak ditemukan di {provider}. Pilih model lain di Pengaturan → Provider AI."
+        ),
+        404 => format!("Endpoint {provider} tidak ditemukan. Periksa Base URL provider."),
+        408 => format!("Koneksi ke {provider} timeout. Coba lagi."),
+        429 => format!(
+            "Kuota atau rate limit {provider} tercapai. Tunggu sebentar lalu coba lagi."
+        ),
+        400 => format!(
+            "Permintaan ditolak {provider} (HTTP 400). Periksa model atau ukuran konteks.{detail}"
+        ),
+        500..=599 => format!(
+            "{provider} sedang bermasalah (HTTP {status}). Coba lagi beberapa saat lagi."
+        ),
+        _ => format!("{provider} API error {status}.{detail}"),
+    };
+    Error::msg(message)
 }
 
 fn backoff(attempt: u32, retry_after: Option<&str>) -> Duration {
@@ -96,4 +118,33 @@ pub async fn send_with_retry(
     }
 
     Err(last_error.unwrap_or_else(|| Error::msg("request failed after retries")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::response_error;
+
+    #[test]
+    fn maps_provider_http_errors_to_actionable_messages() {
+        assert!(response_error("opencode", 401, "")
+            .to_string()
+            .contains("tidak valid"));
+        assert!(
+            response_error("openai", 404, r#"{"error":"model not found"}"#)
+                .to_string()
+                .contains("Model tidak ditemukan")
+        );
+        assert!(response_error("gemini", 404, "{}")
+            .to_string()
+            .contains("Endpoint"));
+        assert!(response_error("openrouter", 429, "")
+            .to_string()
+            .contains("rate limit"));
+        assert!(response_error("anthropic", 503, "")
+            .to_string()
+            .contains("bermasalah"));
+        assert!(response_error("ollama", 400, "bad request")
+            .to_string()
+            .contains("HTTP 400"));
+    }
 }

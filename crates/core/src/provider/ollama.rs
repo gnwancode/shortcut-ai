@@ -55,6 +55,7 @@ fn usage_of(value: &Value) -> Option<Usage> {
     Some(Usage {
         prompt_tokens: prompt.unwrap_or(0),
         completion_tokens: completion.unwrap_or(0),
+        cost: None,
     })
 }
 

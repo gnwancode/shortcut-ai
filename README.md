@@ -5,10 +5,16 @@
 ![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange)
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
-![Version](https://img.shields.io/badge/Version-0.6.0-amber)
+![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
+![Version](https://img.shields.io/badge/Version-0.7.0-amber)
 
-Versi 0.6.0: **follow-up di jendela hasil**, **retensi riwayat** yang bisa diatur, plus penyempurnaan brand **Shortcut AI**. Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
+Versi 0.7.0 menambahkan **Salin teks layar**, **Terjemahkan Layar**, pesan error
+provider yang lebih jelas, serta **token & biaya** di jendela hasil (jika provider melaporkan). Fondasinya
+tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
+
+> **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
+> installer NSIS/MSI dan portable exe. Build Windows belum ditandatangani;
+> Windows SmartScreen akan menampilkan peringatan. Lihat [catatan SmartScreen](#instalasi).
 
 ## ✨ Fitur
 
@@ -17,7 +23,8 @@ Versi 0.6.0: **follow-up di jendela hasil**, **retensi riwayat** yang bisa diatu
 - `Ctrl+Shift+S` → baca **jendela aktif** (bukan seluruh desktop)
 - UI Automation + OCR lokal + gambar layar hanya jika aksi butuh
 - Panel menampilkan **apa yang dia lihat** sebelum dikirim
-- Aksi: Jelaskan Layar, Ringkas, Cari Masalah, Saran Tindakan, Buat Balasan, Review Tampilan (perlu gambar), Tanya Layar
+- Aksi: Jelaskan Layar, Ringkas, Cari Masalah, Saran Tindakan, Buat Balasan, Review Tampilan (perlu gambar), Tanya Layar, Terjemahkan Layar
+- **Salin teks** layar yang sudah disamarkan tanpa memanggil model
 - Denylist aplikasi (password manager, banking), penyamaran kunci API/email/kartu, indikator "tidak dikirim sampai kamu memilih"
 
 ### 📋 Aksi AI (clipboard)
@@ -103,6 +110,26 @@ Capture memakai `BitBlt` (andal untuk Chromium/GPU) dengan fallback `PrintWindow
 
 Catatan jujur: total RAM tetap didominasi WebView2 (runtime Chromium OS, sama seperti Electron). Keunggulan rewrite: startup ±10×, distribusi ±65× lebih kecil, proses Python 122 MB hilang, dan pintasan 20–30× lebih responsif. Angka bisa direproduksi dengan `scripts/benchmark.ps1` dan `cargo run -p rightclick-context --example probe`.
 
+## 📥 Instalasi
+
+Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
+
+| Berkas | Kegunaan |
+|---|---|
+| `Shortcut AI_0.7.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut AI_0.7.0_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `shortcut-ai_0.7.0_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+
+Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
+dapat menampilkan **"Windows protected your PC"**:
+
+1. Klik **More info**.
+2. Klik **Run anyway**.
+
+Verifikasi checksum SHA-256 yang tercantum di halaman release sebelum
+menjalankan installer. Kode sumber tersedia publik sehingga build bisa
+direproduksi sendiri.
+
 ## 🚀 Menjalankan
 
 Prasyarat: **Windows 10/11** (WebView2 terpasang), **Rust 1.80+** bila build dari source.
@@ -136,8 +163,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_0.6.0_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_0.6.0_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_0.7.0_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_0.7.0_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -173,7 +200,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**68 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**70 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 
@@ -198,8 +225,17 @@ LEGACY.md             implementasi lama
 
 ## 🗂 Legacy
 
-`backend/` (FastAPI) dan `electron/` (Electron) dipertahankan sebagai referensi dan rollback. Tidak dipakai oleh `start.bat` versi ini. Lihat [LEGACY.md](LEGACY.md).
+Implementasi Python + Electron lama sudah dihapus dari working tree dan
+diarsipkan di tag Git `legacy-python-electron`. Tidak dipakai oleh `start.bat`
+versi ini. Lihat [LEGACY.md](LEGACY.md).
 
 ## 📄 Lisensi
 
-MIT
+Kode sumber Shortcut AI dilisensikan di bawah **GNU General Public License
+v3.0 atau lebih baru** (`GPL-3.0-or-later`). Lihat [LICENSE](LICENSE).
+
+Nama, logo, ikon, dan wordmark "Shortcut AI" adalah aset brand dan **tidak**
+diberikan lisensi merek oleh GPL. Build ulang boleh didistribusikan selama
+kode sumber tersedia dan lisensi dipertahankan.
+
+Lisensi dependensi pihak ketiga: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

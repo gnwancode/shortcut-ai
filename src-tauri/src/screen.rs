@@ -9,6 +9,7 @@ use rightclick_context::{foreground, CaptureOptions, ContextError, ScreenContext
 use rightclick_core::actions::{RunRequest, ScreenContext as CoreScreenContext};
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::platform;
 use crate::state::{
@@ -157,12 +158,12 @@ fn start(
             std::thread::sleep(std::time::Duration::from_millis(60));
         }
         let started = std::time::Instant::now();
-        let mut uia = rightclick_context::uia::extract(hwnd, info.pid, 300);
+        let mut uia = extract_with_timeout(hwnd, info.pid, 300, 900);
         if is_browser(&info.app) && !uia.document_found {
             // The first UIA query wakes Chromium's accessibility tree; a second
             // one reads the page instead of only the toolbar.
             std::thread::sleep(std::time::Duration::from_millis(120));
-            let retry = rightclick_context::uia::extract(hwnd, info.pid, 300);
+            let retry = extract_with_timeout(hwnd, info.pid, 300, 900);
             if retry.document_found {
                 uia = retry;
             }
@@ -173,6 +174,29 @@ fn start(
             begin(&handle, hwnd, info, settings, uia, uia_ms, generation);
         });
     });
+}
+
+/// UI Automation COM calls can block indefinitely on some WinUI/UWP windows.
+/// Run the extraction on a disposable thread and fall back to OCR after a short
+/// wait so the capsule never hangs on a hostile accessibility tree.
+fn extract_with_timeout(
+    hwnd: isize,
+    pid: u32,
+    budget_ms: u64,
+    wait_ms: u64,
+) -> rightclick_context::uia::UiaResult {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let result = rightclick_context::uia::extract(hwnd, pid, budget_ms);
+        let _ = tx.send(result);
+    });
+    match rx.recv_timeout(std::time::Duration::from_millis(wait_ms)) {
+        Ok(result) => result,
+        Err(_) => {
+            tracing::warn!(hwnd, wait_ms, "UIA timed out; falling back to OCR");
+            rightclick_context::uia::UiaResult::default()
+        }
+    }
 }
 
 fn is_browser(app: &str) -> bool {
@@ -422,6 +446,27 @@ pub fn close(app: &AppHandle) {
     if let Ok(mut slot) = app.state::<AppState>().screen.lock() {
         *slot = None;
     }
+}
+
+/// Copy the already-redacted screen text without calling a model.
+pub fn copy_text(app: &AppHandle) -> Result<usize, String> {
+    let state = app.state::<AppState>();
+    let text = {
+        let slot = state
+            .screen
+            .lock()
+            .map_err(|_| "Konteks layar tidak tersedia".to_string())?;
+        slot.as_ref()
+            .map(|session| session.context.visible_text.clone())
+            .ok_or_else(|| "Konteks layar tidak tersedia".to_string())?
+    };
+    if text.trim().is_empty() {
+        return Err("Tidak ada teks yang bisa disalin".to_string());
+    }
+    app.clipboard()
+        .write_text(text.clone())
+        .map_err(|err| err.to_string())?;
+    Ok(text.chars().count())
 }
 
 pub fn deny(app: &AppHandle, app_name: &str) -> Result<(), String> {

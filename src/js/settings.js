@@ -29,6 +29,7 @@ const ACTION_META = {
   screen_troubleshoot: { icon: '\u{1F6E0}\uFE0F', name: 'Cari Masalah' },
   screen_next: { icon: '\u27A1\uFE0F', name: 'Saran Tindakan' },
   screen_reply: { icon: '\u{1F4AC}', name: 'Buat Balasan' },
+  screen_translate: { icon: '\u{1F310}', name: 'Terjemahkan Layar' },
   screen_ui_review: { icon: '\u{1F3A8}', name: 'Review Tampilan' },
   screen_ask: { icon: '\u2753', name: 'Tanya Layar' },
   follow_up: { icon: '\u{1F4AC}', name: 'Tindak Lanjut' },
@@ -59,13 +60,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!opened) showToast('Gagal membuka folder data', 'error');
   });
 
+  document.getElementById('openRepo')?.addEventListener('click', () => {
+    window.rightClickAI.openExternal('https://github.com/gnwancode/shortcut-ai');
+  });
+
+  document.getElementById('openLicense')?.addEventListener('click', () => {
+    window.rightClickAI.openExternal('https://github.com/gnwancode/shortcut-ai/blob/main/LICENSE');
+  });
+
   // Sidebar navigation
   document.querySelectorAll('.sidebar-item').forEach(item => {
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
     item.addEventListener('click', () => {
       const section = item.dataset.section;
       switchSection(section);
       if (section === 'history') {
         loadHistory();
+      }
+    });
+    item.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        item.click();
       }
     });
   });

@@ -57,6 +57,7 @@
     openScreen: () => call('open_screen'),
     getScreenContext: () => call('get_screen_context'),
     getScreenActions: () => call('get_screen_actions'),
+    copyScreenText: () => call('copy_screen_text'),
     getScreenNotice: () => call('get_screen_notice'),
     getScreenActionPayload: () => call('get_screen_action_payload'),
     executeScreenAction: (opts) =>

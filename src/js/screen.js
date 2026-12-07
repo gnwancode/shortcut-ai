@@ -65,6 +65,7 @@ function bindControls() {
   });
   document.getElementById('screenDenyApp').addEventListener('click', denyApp);
   document.getElementById('screenAskSend').addEventListener('click', sendAsk);
+  document.getElementById('screenCopyText').addEventListener('click', copyScreenText);
 
   document.getElementById('screenAskInput').addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -158,6 +159,10 @@ function showContext(view) {
     ? 'Kirim gambar layar ke model untuk aksi ini'
     : 'Gambar layar tidak tersedia untuk jendela ini';
 
+  const copyBtn = document.getElementById('screenCopyText');
+  copyBtn.textContent = 'Salin teks';
+  copyBtn.disabled = view.text_chars === 0;
+
   const preview = document.getElementById('screenPreview');
   const text = (view.text_preview || '').trim();
   preview.textContent = text || 'Tidak ada teks yang bisa dibaca. Coba aksi berbasis gambar.';
@@ -236,7 +241,17 @@ function renderActions() {
     item.appendChild(icon);
     item.appendChild(info);
     item.appendChild(shortcut);
-    if (!disabled) item.addEventListener('click', () => dispatch(action));
+    if (!disabled) {
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      item.addEventListener('click', () => dispatch(action));
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          dispatch(action);
+        }
+      });
+    }
     list.appendChild(item);
   });
 }
@@ -278,6 +293,23 @@ async function denyApp() {
   try {
     await window.rightClickAI.denyScreenApp(screenView.app);
   } catch (error) {
+    showError(error?.message || String(error));
+  }
+}
+
+async function copyScreenText() {
+  const btn = document.getElementById('screenCopyText');
+  const previous = btn.textContent;
+  btn.disabled = true;
+  try {
+    await window.rightClickAI.copyScreenText();
+    btn.textContent = 'Tersalin!';
+    setTimeout(() => {
+      btn.textContent = previous;
+      btn.disabled = !screenView || screenView.text_chars === 0;
+    }, 1500);
+  } catch (error) {
+    btn.disabled = false;
     showError(error?.message || String(error));
   }
 }

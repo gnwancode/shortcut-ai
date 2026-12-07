@@ -8,7 +8,7 @@ use base64::Engine;
 use rightclick_core::actions::{DetectResult, FollowUpTurn, RunOutcome, RunRequest};
 use rightclick_core::config::CustomPrompt;
 use rightclick_core::history::{HistoryDetail, HistoryItem};
-use rightclick_core::provider::ProviderStatus;
+use rightclick_core::provider::{ProviderStatus, Usage};
 use rightclick_core::{App as CoreApp, RunExtras};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -34,6 +34,7 @@ pub enum StreamEvent {
         text: String,
         provider: String,
         model: String,
+        usage: Option<Usage>,
     },
     Error {
         message: String,
@@ -272,6 +273,7 @@ async fn run_request(
                 text: done.text.clone(),
                 provider: done.provider.clone(),
                 model: done.model.clone(),
+                usage: done.usage.clone(),
             });
             Ok(done)
         }
@@ -392,6 +394,7 @@ async fn run_follow_up_request(
                 text: done.text.clone(),
                 provider: done.provider.clone(),
                 model: done.model.clone(),
+                usage: done.usage.clone(),
             });
             Ok(done)
         }
@@ -428,6 +431,11 @@ pub fn get_screen_context(app: AppHandle) -> Option<ScreenView> {
 #[tauri::command]
 pub fn get_screen_actions(app: AppHandle) -> Vec<ScreenActionView> {
     screen::actions(&app)
+}
+
+#[tauri::command]
+pub fn copy_screen_text(app: AppHandle) -> Result<usize, String> {
+    screen::copy_text(&app)
 }
 
 #[tauri::command]
