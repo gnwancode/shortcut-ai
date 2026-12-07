@@ -1,0 +1,23 @@
+*Untitled - Notepad
+Rencana rapat Q1 2027
+Tim: Andi, Sari, Budi
+Deadline: 15 Januari
+Budget: Rp 125.000.000
+Status Bar
+Application
+Vertical
+Ln 4, Col 23
+100%
+Windows (CRLF)
+UTF-8
+System
+Minimize
+Maximize
+Close
+File
+Edit
+Format
+View
+Help
+Line up
+Line down

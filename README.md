@@ -208,7 +208,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**72 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**73 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 
@@ -236,6 +236,10 @@ Bubble mengambang + MediaProjection + ML Kit OCR, tanpa Accessibility Service.
 Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
 APK ditandatangani dan dipublikasikan lewat
 [release Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
+
+| Bubble | Vision / panel |
+|---|---|
+| ![Android bubble](docs/screenshots/android-home.png) | ![Android panel](docs/screenshots/android-panel.png) |
 
 ## 📄 Lisensi
 

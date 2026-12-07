@@ -164,7 +164,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**72 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**73 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 
@@ -180,6 +180,10 @@ Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
 limits and build steps are in [android/README.md](android/README.md). The signed
 APK is published through the
 [Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
+
+| Bubble | Vision / panel |
+|---|---|
+| ![Android bubble](docs/screenshots/android-home.png) | ![Android panel](docs/screenshots/android-panel.png) |
 
 ## License
 
