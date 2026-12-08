@@ -123,7 +123,7 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 | `Shortcut.AI_1.0.3_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
 | `Shortcut.AI_1.0.3_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
 | `shortcut-ai_1.0.3_x64-portable.zip` | Portable, ekstrak lalu jalankan |
-| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1) | APK sideload untuk HP Android 12+ |
+| [Android v1.2.1](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1) | APK sideload untuk HP Android 12+ |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
 dapat menampilkan **"Windows protected your PC"**:
@@ -231,12 +231,12 @@ docs/screenshots/     screenshot UI
 docs/SCREEN_CONTEXT.md  desain, pengukuran, batasan
 ```
 
-## 📱 Android (v1.2, sideload)
+## 📱 Android (v1.2.1, sideload)
 
 Bubble mengambang + MediaProjection + ML Kit OCR, tanpa Accessibility Service.
 Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
 APK ditandatangani dan dipublikasikan lewat
-[release Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
+[release Android v1.2.1](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
 
 | Panel aksi | Vision / panel |
 |---|---|
