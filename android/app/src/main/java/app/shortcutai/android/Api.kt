@@ -254,7 +254,6 @@ object Api {
         val body = JSONObject()
             .put("model", AppConfig.model(context))
             .put("max_tokens", 1200)
-            .put("temperature", 0.3)
             .put("system", SYSTEM_PROMPT)
             .put("messages", messages)
         val request = Request.Builder()
@@ -299,7 +298,7 @@ object Api {
         val url = if (base.contains(":generateContent")) {
             base
         } else {
-            "$base/models/$model:generateContent?key=$key"
+            "$base/models/$model:generateContent"
         }
         val contents = JSONArray()
         turns.forEach { turn ->
@@ -332,6 +331,7 @@ object Api {
             )
         val request = Request.Builder()
             .url(url)
+            .header("x-goog-api-key", key)
             .header("Content-Type", "application/json")
             .post(body.toString().toRequestBody(JSON))
             .build()

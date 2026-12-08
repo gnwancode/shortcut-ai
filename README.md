@@ -6,14 +6,15 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.2-amber)
+![Version](https://img.shields.io/badge/Version-1.0.3-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Versi 1.0.2 adalah rilis kebersihan untuk investor: **rebrand internal penuh**,
-penghapusan dead code/aset mati, dan “Salin teks” yang kini memakai OCR lokal
-agar tidak menyalin menu jendela. Fondasinya tetap **Rust + Tauri 2**, tanpa
-server HTTP lokal, tanpa Python/Node saat runtime. Android tersedia terpisah di
-[rilis Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
+Versi 1.0.3 adalah patch biaya dan keamanan: default Anthropic pindah ke
+**Haiku 5.5** yang lebih murah, batas output diturunkan ke **2048 token**, dan
+key Gemini tidak lagi lewat URL. Model yang sudah tersimpan tidak diubah paksa.
+Fondasinya tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node
+saat runtime. Android tersedia terpisah di
+[rilis Android v1.2.1](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
 
 > **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > installer NSIS/MSI dan portable exe. Build Windows belum ditandatangani;
@@ -119,10 +120,10 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut.AI_1.0.2_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `Shortcut.AI_1.0.2_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
-| `shortcut-ai_1.0.2_x64-portable.zip` | Portable, ekstrak lalu jalankan |
-| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0) | APK sideload untuk HP Android 12+ |
+| `Shortcut.AI_1.0.3_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut.AI_1.0.3_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `shortcut-ai_1.0.3_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1) | APK sideload untuk HP Android 12+ |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
 dapat menampilkan **"Windows protected your PC"**:
@@ -167,8 +168,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_1.0.2_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_1.0.2_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_1.0.3_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_1.0.3_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -208,7 +209,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**73 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**74 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 
@@ -235,7 +236,7 @@ docs/SCREEN_CONTEXT.md  desain, pengukuran, batasan
 Bubble mengambang + MediaProjection + ML Kit OCR, tanpa Accessibility Service.
 Kode, batasan, dan cara build ada di [android/README.md](android/README.md).
 APK ditandatangani dan dipublikasikan lewat
-[release Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
+[release Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
 
 | Panel aksi | Vision / panel |
 |---|---|

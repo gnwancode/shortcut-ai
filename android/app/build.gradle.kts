@@ -12,8 +12,13 @@ android {
         applicationId = "app.shortcutai.android"
         minSdk = 31
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        // Release builds take the version from the android-v* tag.
+        val tagVersion = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
+        versionName = tagVersion ?: "1.2.1"
+        versionCode = tagVersion?.let { name ->
+            val (major, minor, patch) = name.split('.').map { it.toInt() }
+            major * 10_000 + minor * 100 + patch
+        } ?: 4
     }
 
     signingConfigs {

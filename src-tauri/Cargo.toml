@@ -31,7 +31,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 base64 = "0.23.1"
-shortcut-context = { version = "1.0.2", path = "../crates/context" }
+shortcut-context = { version = "1.0.3", path = "../crates/context" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = [

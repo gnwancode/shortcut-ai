@@ -25,17 +25,20 @@ fn request(
     body: Option<&Value>,
 ) -> RequestBuilder {
     let mut url = format!(
-        "{}/models/{}:{}?key={}",
+        "{}/models/{}:{}",
         provider.base_url,
         model_path(model),
-        method,
-        provider.key()
+        method
     );
     if stream {
-        url.push_str("&alt=sse");
+        url.push_str("?alt=sse");
     }
 
-    let builder = provider.client.post(url);
+    // The key travels in a header: URLs end up in error messages and logs.
+    let builder = provider
+        .client
+        .post(url)
+        .header("x-goog-api-key", provider.key());
     match body {
         Some(value) => builder.json(value),
         None => builder.header("content-length", "0"),
@@ -203,11 +206,8 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
 
     let response = provider
         .client
-        .get(format!(
-            "{}/models?key={}",
-            provider.base_url,
-            provider.key()
-        ))
+        .get(format!("{}/models", provider.base_url))
+        .header("x-goog-api-key", provider.key())
         .timeout(Duration::from_secs(6))
         .send()
         .await;
@@ -245,11 +245,8 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
 pub async fn health(provider: &ConfiguredProvider) -> bool {
     provider
         .client
-        .get(format!(
-            "{}/models?key={}",
-            provider.base_url,
-            provider.key()
-        ))
+        .get(format!("{}/models", provider.base_url))
+        .header("x-goog-api-key", provider.key())
         .timeout(Duration::from_secs(4))
         .send()
         .await

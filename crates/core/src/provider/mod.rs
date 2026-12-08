@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::config::{ProviderConfig, Settings};
 use crate::error::{Error, Result};
 
-pub const MAX_TOKENS: u32 = 8192;
+pub const MAX_TOKENS: u32 = 2048;
 pub const TEMPERATURE: f32 = 0.7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +89,7 @@ impl Kind {
             Kind::Ollama => "llama3.2",
             Kind::OpenAI => "gpt-4o-mini",
             Kind::Gemini => "gemini-2.5-flash",
-            Kind::Anthropic => "claude-sonnet-4-20250514",
+            Kind::Anthropic => "claude-haiku-5-5",
             Kind::OpenRouter => "meta-llama/llama-3.3-70b-instruct",
             Kind::OpenCode => "claude-haiku-5-5",
         }

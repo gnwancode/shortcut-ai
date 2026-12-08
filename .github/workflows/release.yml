@@ -34,7 +34,7 @@ jobs:
             "Windows protected your PC" — choose More info → Run anyway.
 
             Verify assets with SHA256SUMS.txt. Full notes:
-            https://github.com/gnwancode/shortcut-ai/blob/main/docs/releases/v1.0.2.md
+            https://github.com/gnwancode/shortcut-ai/blob/main/docs/releases/v1.0.3.md
 
             License: GPL-3.0-or-later.
           releaseDraft: false
