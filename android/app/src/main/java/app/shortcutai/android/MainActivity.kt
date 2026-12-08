@@ -351,7 +351,7 @@ private fun AppScreen(
                 color = Color.White
             )
             Text(
-                "Android v1.2.0 · bubble, vision, area capture, voice, updater",
+                "Android v${context.packageManager.getPackageInfo(context.packageName, 0).versionName} · bubble, vision, area capture, voice, updater",
                 fontSize = 13.sp,
                 color = Color(0xFF9CA3AF)
             )
@@ -386,6 +386,7 @@ private fun AppScreen(
                     val preset = AppConfig.preset(selected)
                     baseUrl = preset.first
                     model = preset.second
+                    apiKey = AppConfig.apiKey(context, selected)
                     testStatus = ""
                 },
                 onBaseUrl = { baseUrl = it },
@@ -405,11 +406,11 @@ private fun AppScreen(
                     }
                 },
                 onSave = {
+                    AppConfig.setApiKey(context, provider, apiKey)
                     AppConfig.setProvider(context, provider)
                     AppConfig.setBaseUrl(context, baseUrl)
                     AppConfig.setModel(context, model)
                     AppConfig.setLanguage(context, language)
-                    AppConfig.setApiKey(context, apiKey)
                     AppConfig.setIncognito(context, incognito)
                     Toast.makeText(context, "Pengaturan disimpan", Toast.LENGTH_SHORT).show()
                 }

@@ -6,14 +6,15 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.2-amber)
+![Version](https://img.shields.io/badge/Version-1.0.3-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Version 1.0.2 is the investor-ready cleanup release: **full internal rebrand**,
-dead code/asset removal, and OCR-first “Copy screen text” so window menus are not
-copied. The foundation stays **Rust + Tauri 2**, with no local HTTP server and
-no Python/Node at runtime. Android ships separately in the
-[Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
+Version 1.0.3 is a cost and security patch: the Anthropic default moves to
+**Haiku 5.5** (cheaper), the output cap drops to **2048 tokens**, and the Gemini
+key no longer travels in the URL. Existing saved models are not force-upgraded.
+The foundation stays **Rust + Tauri 2**, with no local HTTP server and no
+Python/Node at runtime. Android ships separately in the
+[Android v1.2.1 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
 
 > **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
 > NSIS/MSI installers and a portable exe. Windows builds are unsigned, so
@@ -98,10 +99,10 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut.AI_1.0.2_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut.AI_1.0.2_x64_en-US.msi` | MSI installer for managed deployment |
-| `shortcut-ai_1.0.2_x64-portable.zip` | Portable, extract and run |
-| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0) | Sideload APK for Android 12+ |
+| `Shortcut.AI_1.0.3_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut.AI_1.0.3_x64_en-US.msi` | MSI installer for managed deployment |
+| `shortcut-ai_1.0.3_x64-portable.zip` | Portable, extract and run |
+| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1) | Sideload APK for Android 12+ |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
 **"Windows protected your PC"**:
@@ -134,7 +135,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_1.0.2_x64-setup.exe` and `.../msi/Shortcut AI_1.0.2_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_1.0.3_x64-setup.exe` and `.../msi/Shortcut AI_1.0.3_x64_en-US.msi`.
 
 ## Security
 
@@ -164,7 +165,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**73 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**74 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 
@@ -179,7 +180,7 @@ Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.
 Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
 limits and build steps are in [android/README.md](android/README.md). The signed
 APK is published through the
-[Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.0).
+[Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
 
 | Action panel | Vision / panel |
 |---|---|

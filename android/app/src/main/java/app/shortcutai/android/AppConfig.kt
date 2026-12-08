@@ -36,9 +36,14 @@ object AppConfig {
         prefs(context).edit().putString("language", value.trim()).apply()
     }
 
-    fun apiKey(context: Context): String = SecureStore.load(context)
+    fun apiKey(context: Context, provider: String = provider(context)): String {
+        // A key saved by an older version belongs to the provider selected then.
+        SecureStore.migrate(context, provider(context))
+        return SecureStore.load(context, provider)
+    }
 
-    fun setApiKey(context: Context, value: String) = SecureStore.save(context, value.trim())
+    fun setApiKey(context: Context, provider: String, value: String) =
+        SecureStore.save(context, provider, value.trim())
 
     fun provider(context: Context): String =
         prefs(context).getString("provider", Api.PROVIDER_OPENAI)?.trim().orEmpty()
@@ -55,11 +60,11 @@ object AppConfig {
         prefs(context).edit().putBoolean("incognito", value).apply()
     }
 
-    /** Presets used when the user switches provider. */
+    /** Presets used when the user switches provider. Keep the cheap defaults. */
     fun preset(provider: String): Pair<String, String> = when (provider) {
-        Api.PROVIDER_ANTHROPIC -> "https://api.anthropic.com" to "claude-3-5-sonnet-latest"
+        Api.PROVIDER_ANTHROPIC -> "https://api.anthropic.com" to "claude-haiku-5-5"
         Api.PROVIDER_GEMINI ->
-            "https://generativelanguage.googleapis.com/v1beta" to "gemini-2.0-flash"
+            "https://generativelanguage.googleapis.com/v1beta" to "gemini-2.5-flash"
         else -> DEFAULT_BASE_URL to DEFAULT_MODEL
     }
 

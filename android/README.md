@@ -1,4 +1,4 @@
-# Shortcut AI for Android (v1.2)
+# Shortcut AI for Android (v1.2.1)
 
 Sideload-only companion app and the primary mobile client: a floating bubble that
 reads the screen with MediaProjection + ML Kit OCR, optionally sends the image to

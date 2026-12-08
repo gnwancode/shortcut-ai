@@ -50,7 +50,7 @@ fn patterns() -> &'static [(Regex, &'static str)] {
         vec![
             (
                 Regex::new(
-                    r"(?i)\b(?:sk-[a-z0-9_-]{16,}|ghp_[a-z0-9]{20,}|xox[baprs]-[a-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,})\b",
+                    r"(?i)\b(?:sk-[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{22,}|eyJ[a-z0-9_-]{8,}\.[a-z0-9_-]{8,}\.[a-z0-9_-]{5,}|xox[baprs]-[a-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,})\b",
                 )
                 .expect("api key regex"),
                 "[REDACTED_KEY]",
@@ -59,14 +59,20 @@ fn patterns() -> &'static [(Regex, &'static str)] {
                 Regex::new(r"(?i)\b(bearer\s+)[a-z0-9._\-]{20,}\b").expect("bearer regex"),
                 "Bearer [REDACTED]",
             ),
+            // Must run before the email rule, which would eat `password@host`.
+            (
+                Regex::new(r"(?i)\b([a-z][a-z0-9+.-]*://[^\s:/@]*:)[^\s/@]+@")
+                    .expect("url credential regex"),
+                "${1}[REDACTED]@",
+            ),
             (
                 Regex::new(r"(?i)\b[\w.+-]+@[\w-]+\.[\w.-]+\b").expect("email regex"),
                 "[EMAIL]",
             ),
             (
-                Regex::new(r"(?i)\b(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+")
+                Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key)(?:[_-](?:access[_-]?)?key)?["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;]+)"#)
                     .expect("secret assignment regex"),
-                "$1: [REDACTED]",
+                "${1}[REDACTED]",
             ),
         ]
     })
@@ -148,6 +154,23 @@ mod tests {
         assert!(text.contains("[REDACTED_KEY]"));
         assert!(text.contains("[EMAIL]"));
         assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn common_secret_shapes_are_redacted() {
+        for input in [
+            "DB_PASSWORD=hunter2abc",
+            r#""password": "hunter2abc""#,
+            "AWS_SECRET_ACCESS_KEY=hunter2abc",
+            "github_pat_11ABCDEFG0hunter2abc_klmnopqrstuvwxyz",
+            "postgres://admin:hunter2abc@db:5432/x",
+            "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.hunter2abc",
+        ] {
+            let (text, count) = redact(input);
+            assert!(!text.contains("hunter2abc"), "leaked: {text}");
+            assert!(count > 0);
+        }
+        assert_eq!(redact("max_tokens: 100").1, 0);
     }
 
     #[test]

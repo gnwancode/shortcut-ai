@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use tokio::sync::mpsc::Sender;
 use tokio_util::sync::CancellationToken;
 
-use super::{send_chunk, Completion, ConfiguredProvider, Message, Usage, MAX_TOKENS, TEMPERATURE};
+use super::{send_chunk, Completion, ConfiguredProvider, Message, Usage, MAX_TOKENS};
 use crate::error::{Error, Result};
 use crate::retry::send_with_retry;
 use crate::sse::{sse_data, LineBuffer};
@@ -55,7 +55,6 @@ fn payload(messages: &[Message], model: &str, stream: bool) -> Value {
     let mut body = json!({
         "model": model,
         "messages": formatted,
-        "temperature": TEMPERATURE,
         "max_tokens": MAX_TOKENS,
         "stream": stream,
     });
@@ -184,9 +183,9 @@ pub async fn stream(
 }
 
 const FALLBACK_MODELS: [&str; 3] = [
+    "claude-haiku-5-5",
     "claude-sonnet-4-20250514",
-    "claude-haiku-4-20250414",
-    "claude-opus-4-20250918",
+    "claude-sonnet-5-5",
 ];
 
 pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {

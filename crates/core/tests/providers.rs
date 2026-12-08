@@ -143,6 +143,7 @@ async fn gemini_sse_stream() {
 
     Mock::given(method("POST"))
         .and(path("/models/test-model:streamGenerateContent"))
+        .and(wiremock::matchers::header("x-goog-api-key", "test-key"))
         .respond_with(
             ResponseTemplate::new(200)
                 .insert_header("content-type", "text/event-stream")

@@ -92,7 +92,7 @@ impl Default for Settings {
                 enabled: false,
                 api_key: None,
                 base_url: None,
-                default_model: Some("claude-sonnet-4-20250514".to_string()),
+                default_model: Some("claude-haiku-5-5".to_string()),
             },
             openrouter: ProviderConfig {
                 enabled: false,
