@@ -102,7 +102,7 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 | `Shortcut.AI_1.0.3_x64-setup.exe` | NSIS installer, per-user, no admin |
 | `Shortcut.AI_1.0.3_x64_en-US.msi` | MSI installer for managed deployment |
 | `shortcut-ai_1.0.3_x64-portable.zip` | Portable, extract and run |
-| [Android v1.2.0](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1) | Sideload APK for Android 12+ |
+| [Android v1.2.1](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1) | Sideload APK for Android 12+ |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
 **"Windows protected your PC"**:
@@ -175,12 +175,12 @@ cargo run -p shortcut-context --example probe -- --title Notepad
 
 Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.md).
 
-## Android (v1.2, sideload)
+## Android (v1.2.1, sideload)
 
 Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
 limits and build steps are in [android/README.md](android/README.md). The signed
 APK is published through the
-[Android v1.2.0 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
+[Android v1.2.1 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.1).
 
 | Action panel | Vision / panel |
 |---|---|
