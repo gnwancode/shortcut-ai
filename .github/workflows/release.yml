@@ -44,18 +44,25 @@ jobs:
       - name: Ensure NSIS is available
         shell: pwsh
         run: |
-          function Refresh-Path {
-            $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" +
-                        [Environment]::GetEnvironmentVariable("Path", "User") + ";" + $env:Path
+          function Find-Makensis {
+            $cmd = Get-Command makensis -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+            foreach ($candidate in @(
+              "C:\Program Files (x86)\NSIS\makensis.exe",
+              "C:\Program Files\NSIS\makensis.exe"
+            )) {
+              if (Test-Path $candidate) { return $candidate }
+            }
+            return $null
           }
-          Refresh-Path
-          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+          $makensis = Find-Makensis
+          if (-not $makensis) {
             choco install nsis -y --no-progress
-            Refresh-Path
+            $makensis = Find-Makensis
           }
-          $cmd = Get-Command makensis -ErrorAction Stop
-          Split-Path $cmd.Source | Add-Content -Path $env:GITHUB_PATH
-          makensis /VERSION
+          if (-not $makensis) { throw "NSIS (makensis.exe) was not found after installation" }
+          Split-Path $makensis | Add-Content -Path $env:GITHUB_PATH
+          & $makensis /VERSION
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build NSIS installer
