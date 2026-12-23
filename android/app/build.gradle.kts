@@ -61,6 +61,13 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    lint {
+        // Release builds run R8 + tests; lintVital would download extra lint
+        // artifacts during assembleRelease and fail on transient Maven 429s.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 dependencies {
