@@ -664,6 +664,7 @@ private fun HistoryCard(
     onFavorite: (Long, Boolean) -> Unit,
     onClear: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     SectionCard("Riwayat") {
         OutlinedTextField(
             value = query,

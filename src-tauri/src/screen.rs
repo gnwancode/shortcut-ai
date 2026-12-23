@@ -197,17 +197,24 @@ fn extract_with_timeout(
     budget_ms: u64,
     wait_ms: u64,
 ) -> shortcut_context::uia::UiaResult {
-    if PENDING_UIA_THREADS
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
-            (active < MAX_PENDING_UIA_THREADS).then_some(active + 1)
-        })
-        .is_err()
-    {
-        tracing::warn!(
-            limit = MAX_PENDING_UIA_THREADS,
-            "too many pending UIA extractions; falling back to OCR"
-        );
-        return shortcut_context::uia::UiaResult::default();
+    let mut active = PENDING_UIA_THREADS.load(Ordering::SeqCst);
+    loop {
+        if active >= MAX_PENDING_UIA_THREADS {
+            tracing::warn!(
+                limit = MAX_PENDING_UIA_THREADS,
+                "too many pending UIA extractions; falling back to OCR"
+            );
+            return shortcut_context::uia::UiaResult::default();
+        }
+        match PENDING_UIA_THREADS.compare_exchange(
+            active,
+            active + 1,
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            Ok(_) => break,
+            Err(current) => active = current,
+        }
     }
 
     let (tx, rx) = std::sync::mpsc::channel();
