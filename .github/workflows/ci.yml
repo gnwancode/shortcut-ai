@@ -26,16 +26,8 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
-      - name: Check frontend JS syntax
-        shell: pwsh
-        run: |
-          Get-ChildItem src/js/*.js | ForEach-Object {
-            node --check $_.FullName
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-
       - name: Release build
-        run: cargo build --release -p shortcut-ai
+        run: cargo build --release --locked -p shortcut-ai
 
   android:
     runs-on: ubuntu-latest

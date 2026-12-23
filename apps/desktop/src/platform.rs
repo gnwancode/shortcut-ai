@@ -11,7 +11,8 @@ mod imp {
     use std::path::PathBuf;
     use std::ptr;
 
-    use windows_sys::Win32::Foundation::{HWND, POINT};
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT};
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
@@ -24,9 +25,9 @@ mod imp {
     };
     use windows_sys::Win32::UI::Shell::{DragQueryFileW, ShellExecuteW};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetCursorPos, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindow,
-        SetForegroundWindow, SetWindowDisplayAffinity, ShowWindow, SW_RESTORE, SW_SHOWNORMAL,
-        WDA_EXCLUDEFROMCAPTURE,
+        EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
+        IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, SetWindowDisplayAffinity,
+        ShowWindow, SW_RESTORE, SW_SHOWNORMAL, WDA_EXCLUDEFROMCAPTURE,
     };
 
     const CF_HDROP: u32 = 15;
@@ -75,6 +76,44 @@ mod imp {
         unsafe {
             SetWindowDisplayAffinity(hwnd as HWND, WDA_EXCLUDEFROMCAPTURE);
         }
+    }
+
+    /// Find a visible top-level window of this process whose title contains
+    /// `needle` (case-insensitive). Used to apply capture exclusion to the
+    /// screen capsule viewport without depending on backend internals.
+    pub fn find_window(pid: u32, needle: &str) -> Option<isize> {
+        struct Search {
+            pid: u32,
+            needle: String,
+            found: isize,
+        }
+        unsafe extern "system" fn callback(hwnd: HWND, lparam: LPARAM) -> BOOL {
+            let search = &mut *(lparam as *mut Search);
+            let mut owner = 0u32;
+            GetWindowThreadProcessId(hwnd, &mut owner);
+            if owner != search.pid || IsWindowVisible(hwnd) == 0 {
+                return 1;
+            }
+            let mut buffer = [0u16; 256];
+            let len = GetWindowTextW(hwnd, buffer.as_mut_ptr(), buffer.len() as i32);
+            if len > 0 {
+                let title = String::from_utf16_lossy(&buffer[..len as usize]).to_lowercase();
+                if title.contains(&search.needle) {
+                    search.found = hwnd as isize;
+                    return 0;
+                }
+            }
+            1
+        }
+        let mut search = Search {
+            pid,
+            needle: needle.to_lowercase(),
+            found: 0,
+        };
+        unsafe {
+            EnumWindows(Some(callback), &mut search as *mut Search as LPARAM);
+        }
+        (search.found != 0).then_some(search.found)
     }
 
     pub fn cursor_position() -> (i32, i32) {
@@ -243,6 +282,10 @@ mod imp {
     }
 
     pub fn exclude_from_capture(_hwnd: isize) {}
+
+    pub fn find_window(_pid: u32, _needle: &str) -> Option<isize> {
+        None
+    }
 
     pub fn cursor_position() -> (i32, i32) {
         (200, 200)

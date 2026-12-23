@@ -1,6 +1,6 @@
 //! Shortcut AI core — configuration, prompts, detection, history and AI providers.
 //!
-//! This crate is UI-agnostic. The Tauri application in `src-tauri` is a thin
+//! This crate is UI-agnostic. The native desktop app in `apps/desktop` is a thin
 //! shell around [`App`].
 
 pub mod actions;

@@ -17,7 +17,11 @@ pub fn init(paths: &AppPaths) {
 
     let filter = EnvFilter::try_from_env("SHORTCUT_AI_LOG")
         .or_else(|_| EnvFilter::try_from_env("RIGHTCLICK_AI_LOG"))
-        .unwrap_or_else(|_| EnvFilter::new("info,shortcut_core=info"));
+        .unwrap_or_else(|_| {
+            EnvFilter::new(
+                "info,shortcut_core=info,wgpu_hal=off,wgpu_core=error,egui_wgpu=warn,naga=warn",
+            )
+        });
 
     let file_layer = tracing_subscriber::fmt::layer()
         .with_writer(file_appender)

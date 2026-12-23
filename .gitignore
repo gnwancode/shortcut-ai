@@ -1,6 +1,5 @@
 # Rust
 target/
-src-tauri/gen/
 
 # Environment
 .env

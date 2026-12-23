@@ -3,8 +3,7 @@ name: release
 on:
   push:
     tags:
-      - "v1.*"
-      - "v2.*"
+      - "v*"
 
 permissions:
   contents: write
@@ -12,6 +11,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
     steps:
       - uses: actions/checkout@v4
 
@@ -19,69 +21,88 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build, sign and publish
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-        with:
-          tagName: v__VERSION__
-          releaseName: "Shortcut AI v__VERSION__"
-          releaseBody: |
-            Stable Windows release. Signed auto-updates are available from
-            v1.0.0 onward. Windows builds are unsigned, so SmartScreen may show
-            "Windows protected your PC" — choose More info → Run anyway.
-
-            Verify assets with SHA256SUMS.txt. Full notes:
-            https://github.com/gnwancode/shortcut-ai/blob/main/docs/releases/${{ github.ref_name }}.md
-
-            License: GPL-3.0-or-later.
-          releaseDraft: false
-          prerelease: false
-          args: "--bundles nsis,msi"
-
-      - name: Point updater manifest at release assets
+      - name: Resolve and verify version
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $dir = Join-Path $env:RUNNER_TEMP "updater-manifest"
-          New-Item -ItemType Directory -Force $dir | Out-Null
-          gh release download $tag --pattern latest.json --dir $dir --clobber
-          $path = Join-Path $dir "latest.json"
-          $manifest = Get-Content $path -Raw | ConvertFrom-Json
-          $assets = (gh release view $tag --json assets | ConvertFrom-Json).assets
-          foreach ($prop in $manifest.platforms.PSObject.Properties) {
-            if ($prop.Value.url -match '/assets/(\d+)$') {
-              $id = $matches[1]
-              $asset = $assets | Where-Object { $_.apiUrl -match "/assets/$id$" } | Select-Object -First 1
-              if ($asset) {
-                $prop.Value.url = "https://github.com/${{ github.repository }}/releases/download/$tag/$($asset.name)"
-              }
+          $version = $tag.TrimStart("v")
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Release tag must look like vX.Y.Z (got '$tag')"
+          }
+          $cargo = Get-Content Cargo.toml -Raw
+          if ($cargo -notmatch "(?m)^version\s*=\s*`"$([regex]::Escape($version))`"\s*$") {
+            throw "Cargo.toml workspace version does not match tag $tag"
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Test workspace
+        run: cargo test --workspace --locked
+
+      - name: Build native release binary
+        run: cargo build --release --locked -p shortcut-ai
+
+      - name: Ensure NSIS is available
+        shell: pwsh
+        run: |
+          function Refresh-Path {
+            $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" +
+                        [Environment]::GetEnvironmentVariable("Path", "User") + ";" + $env:Path
+          }
+          Refresh-Path
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            Refresh-Path
+          }
+          $cmd = Get-Command makensis -ErrorAction Stop
+          Split-Path $cmd.Source | Add-Content -Path $env:GITHUB_PATH
+          makensis /VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build NSIS installer
+        shell: pwsh
+        run: |
+          $version = $env:VERSION
+          New-Item -ItemType Directory -Force dist | Out-Null
+          makensis "/DVERSION=$version" "installer\shortcut-ai.nsi"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = "dist\Shortcut.AI_${version}_x64-setup.exe"
+          if (-not (Test-Path $setup)) { throw "Installer not found: $setup" }
+          "SETUP_PATH=$setup" >> $env:GITHUB_ENV
+
+      - name: Sign installer and write updater manifest
+        shell: pwsh
+        run: |
+          $setup = $env:SETUP_PATH
+          $version = $env:VERSION
+          npx --yes @tauri-apps/cli@2 signer sign --app-version $version -k "$env:TAURI_SIGNING_PRIVATE_KEY" "$setup"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$setup.sig")) { throw "Signature file missing: $setup.sig" }
+          # tauri signer writes the base64 minisign signature itself into .sig;
+          # that exact string is what latest.json expects in `signature`.
+          $sigB64 = (Get-Content "$setup.sig" -Raw).Trim()
+          $repo = "${{ github.repository }}"
+          $tag = "${{ github.ref_name }}"
+          $assetName = Split-Path $setup -Leaf
+          $url = "https://github.com/$repo/releases/download/$tag/$assetName"
+          $manifest = [ordered]@{
+            version   = $version
+            notes     = "Shortcut AI $version - native Rust/egui desktop release."
+            pub_date  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            platforms = [ordered]@{
+              "windows-x86_64"      = [ordered]@{ signature = $sigB64; url = $url }
+              "windows-x86_64-nsis" = [ordered]@{ signature = $sigB64; url = $url }
             }
           }
-          $manifest | ConvertTo-Json -Depth 10 | Set-Content -Path $path -Encoding utf8NoBOM
-          gh release upload $tag $path --clobber
+          $manifest | ConvertTo-Json -Depth 8 | Set-Content -Path latest.json -Encoding utf8NoBOM
+          Get-Content latest.json
 
-      - name: Create portable zip
+      - name: Build portable zip and checksums
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
-          $zip = "shortcut-ai_${version}_x64-portable.zip"
-          Compress-Archive -Path "target/release/shortcut-ai.exe","LICENSE","THIRD_PARTY_NOTICES.md" -DestinationPath $zip -Force
-          "PORTABLE_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - name: Write checksums and upload extras
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $files = @()
-          $files += Get-ChildItem "target/release/bundle/nsis/*.exe"
-          $files += Get-ChildItem "target/release/bundle/msi/*.msi"
-          $files += Get-Item $env:PORTABLE_ZIP
+          $version = $env:VERSION
+          $zip = "dist\shortcut-ai_${version}_x64-portable.zip"
+          Compress-Archive -Path "target\release\shortcut-ai.exe", "LICENSE", "THIRD_PARTY_NOTICES.md" -DestinationPath $zip -Force
+          $files = @((Get-Item $env:SETUP_PATH), (Get-Item "$($env:SETUP_PATH).sig"), (Get-Item $zip))
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
             $name = $file.Name -replace ' ', '.'
@@ -89,4 +110,28 @@ jobs:
           }
           $lines | Set-Content -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
-          gh release upload "${{ github.ref_name }}" $env:PORTABLE_ZIP SHA256SUMS.txt --clobber
+          "PORTABLE_ZIP=$zip" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "Shortcut AI v${{ env.VERSION }}"
+          draft: false
+          prerelease: false
+          body: |
+            Shortcut AI v${{ env.VERSION }} — pure native Rust desktop app (eframe/egui, no WebView2).
+
+            - Single native executable; no runtime or WebView2 dependency
+            - Clipboard AI popup, Context Capsule, streaming Result window, Settings
+            - Signed auto-updates via `latest.json` (minisign)
+            - Windows builds are unsigned, so SmartScreen may show "Windows protected your PC" — choose More info → Run anyway.
+
+            Assets are listed in `SHA256SUMS.txt`. Existing settings and history in `%USERPROFILE%\.shortcut-ai` are kept.
+            License: GPL-3.0-or-later.
+          files: |
+            ${{ env.SETUP_PATH }}
+            ${{ env.SETUP_PATH }}.sig
+            ${{ env.PORTABLE_ZIP }}
+            latest.json
+            SHA256SUMS.txt

@@ -184,9 +184,10 @@ crates/context/src/ocr.rs          Windows.Media.Ocr
 crates/context/src/privacy.rs      denylist + penyamaran
 crates/context/src/context.rs      orkestrasi + pilihan sumber teks
 crates/context/src/model.rs        tipe data bersama
-src-tauri/src/screen.rs            sesi, deny, prepare/execute aksi
-src/js/screen.js                   UI capsule
+apps/desktop/src/capture.rs        orkestrasi capture + kirim ke core
+apps/desktop/src/ui_screen.rs      UI kapsul layar native (egui)
 ```
 
-Tes: `cargo test --workspace` (76 tes, termasuk penyamaran nomor kartu (Luhn), denylist,
-pemilihan OCR vs UIA, pratinjau, paginasi riwayat, batas baris SSE, dan kontrak IPC).
+Tes: `cargo test --workspace` (termasuk penyamaran nomor kartu (Luhn), denylist,
+pemilihan OCR vs UIA, pratinjau, paginasi riwayat, batas baris SSE, dan
+verifikasi tanda tangan update).

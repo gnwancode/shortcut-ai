@@ -1,4 +1,4 @@
-//! Action request types and validation shared by the Tauri commands.
+//! Action request types and validation shared by the native UI.
 
 use serde::{Deserialize, Serialize};
 

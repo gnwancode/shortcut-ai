@@ -2,23 +2,22 @@
 
 > An AI assistant that lives on your Windows desktop. Select text or look at your screen, press a hotkey, pick an action — the answer appears in a floating widget, no browser required.
 
-![Rust](https://img.shields.io/badge/Rust-1.80%2B-orange)
-![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
+![Rust](https://img.shields.io/badge/Rust-1.95%2B-orange)
+![egui](https://img.shields.io/badge/UI-egui%2Feframe%200.38-amber)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.5-amber)
+![Version](https://img.shields.io/badge/Version-2.0.0-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Version 1.0.5 fixes the OpenCode Go model list not appearing in Settings:
-provider checks now use a single `/models` request with a longer 12-second
-timeout plus a model fallback, status returns up to 80 models, and a model
-picker dropdown sits alongside the manual input. The foundation stays
-**Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
-Android ships separately in the
+Version **2.0.0** migrates the desktop UI completely to **native Rust (eframe/egui + wgpu/DirectX 12)**.
+There is no Tauri, WebView2, HTML, JavaScript, or browser at runtime: the clipboard popup,
+screen capsule, result window, and settings are drawn directly by egui in one native
+executable. The **OpenCode Go** model-list fix (dropdown picker + 12-second probe timeout)
+is kept. Android ships separately in the
 [Android v1.2.2 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
 
 > **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
-> NSIS/MSI installers and a portable exe. Windows builds are unsigned, so
+> per-user NSIS installer and portable zip. Windows builds are unsigned, so
 > SmartScreen will warn on first run. See [SmartScreen notes](#install).
 
 ## Features
@@ -31,6 +30,7 @@ Android ships separately in the
 - Actions: Explain Screen, Summarize, Troubleshoot, Next Step, Draft Reply, Review UI (vision), Ask Screen, Translate Screen
 - **Copy screen text** (already redacted, no model call)
 - App denylist (password managers, banking), API key/email/card redaction, "nothing is sent until you choose"
+- The capsule excludes itself from captures (`WDA_EXCLUDEFROMCAPTURE`)
 
 ### 📋 Clipboard actions
 
@@ -40,28 +40,53 @@ Android ships separately in the
 
 ### 🎨 UX
 
-- Keyboard-first: `1–9`, `/`, `Esc`
+- Keyboard-first: `1–9`, `/`, `Esc`, `Ctrl+C`, `Ctrl+S`
 - First-run provider onboarding + **Test connection**
 - **Follow-up + Regenerate** in the result window
 - Auto-paste back into the source app
-- Local history with FTS5 search, Markdown export, re-run
+- Local history with FTS5 search, Markdown export, detail view with thumbnail
 - **History retention** 7/30/90 days or forever, plus clear previews
-- Streaming answers with real cancellation, pin, tray, single instance
+- Streaming answers with markdown (headings, lists, task lists, tables, code blocks, safe links), real cancellation, pin, tray, single instance (a second launch opens Settings)
+
+## AI providers
+
+| Provider | Type | Vision | Streaming |
+|---|---|---|---|
+| Ollama | Local, free | ✅ (model-dependent) | ✅ NDJSON |
+| OpenAI | Cloud, BYOK | ✅ | ✅ SSE |
+| Google Gemini | Cloud, BYOK | ✅ | ✅ SSE |
+| Anthropic | Cloud, BYOK | ✅ | ✅ SSE |
+| OpenRouter | Cloud, BYOK | ✅ | ✅ SSE |
+| **OpenCode Go** | Cloud, BYOK | ✅ | ✅ SSE |
+
+OpenCode Go uses the OpenAI-compatible `https://opencode.ai/zen/go/v1` endpoint with an automatic `x-opencode-session` header. Default model: `claude-haiku-5-5`. Models are loaded from `/models` and offered in a dropdown in **Settings → Providers**.
 
 ## Architecture
 
 ```
-crates/core/       config, prompts, detection, history (SQLite+FTS5),
-                   Credential Manager + DPAPI, six providers (HTTP + SSE/NDJSON)
-crates/context/    screen context: foreground window, UI Automation,
-                   GDI capture, Windows OCR, privacy/redaction
-src-tauri/         Tauri shell: tray, two hotkeys, windows, clipboard,
-                   native paste (SendInput), IPC commands
-src/               vanilla HTML/CSS/JS — no bundler
-android/           sideload Android app (Kotlin + Compose + ML Kit)
+crates/core/          config, prompts, detection, history (SQLite+FTS5),
+                      Credential Manager + DPAPI, six providers (HTTP + SSE/NDJSON)
+crates/context/       screen context: foreground window, UI Automation,
+                      GDI capture, Windows OCR, privacy/redaction
+apps/desktop/         native Rust app:
+  src/lib.rs            eframe bootstrap + single-instance + cleanup
+  src/app.rs            state, event loop, hotkeys, tray, streaming
+  src/ui_popup.rs       clipboard popup + image picker + language picker
+  src/ui_screen.rs      screen capsule
+  src/ui_result.rs      streaming result window + follow-up + export
+  src/ui_settings.rs    settings (general, screen, providers, prompts, history, about)
+  src/theme.rs          obsidian/amber theme
+  src/markdown.rs       egui markdown renderer
+  src/capture.rs        screen capture orchestration
+  src/clipboard.rs      text/image clipboard handling
+  src/update.rs         minisign-verified updater
+installer/            per-user NSIS installer script
+android/              sideload Android app (Kotlin + Compose + ML Kit)
 ```
 
-No TCP listener: the renderer calls Rust through Tauri IPC. No port, token file, CORS or `/docs`.
+**No TCP listener, local server, web IPC, or WebView.** UI and core live in one Rust
+process; background threads send events over a channel, and windows are drawn as egui
+immediate viewports above a hidden 1×1 host viewport.
 
 ### Screen context chain
 
@@ -69,30 +94,7 @@ No TCP listener: the renderer calls Rust through Tauri IPC. No port, token file,
 2. **OCR** (`Windows.Media.Ocr`, local) — Electron, terminals, canvas, games
 3. **Vision model** — the screenshot is attached only when the action needs it
 
-Capture uses `BitBlt` (reliable for Chromium/GPU) with a `PrintWindow` fallback; the capsule excludes itself from captures (`WDA_EXCLUDEFROMCAPTURE`).
-
-## Measured performance
-
-| Metric | Python + Electron baseline | Rust + Tauri |
-|---|---|---|
-| App process (Rust) | 121.7 MB (Python backend alone) | **27.8–29 MB** |
-| WebView2 runtime | Chromium in Electron (not measured) | **294–380 MB** (1–2 renderers) |
-| Startup → tray ready | 5.4 s backend import | **0.51 s** warm · **0.72 s** first run |
-| Hotkey → popup | 369–457 ms (PowerShell spawn) | **12–20 ms** |
-| Runtime deps | 103 MB venv + 292 MB node_modules | **~8.0 MB binary** |
-| Installer | — | **~3.10 MB** (NSIS) · **~4.13 MB** (MSI) |
-
-### Context Capsule (release)
-
-| App | Source | Context time |
-|---|---|---|
-| Notepad | UIA | **117–187 ms** |
-| Chrome | page UIA (foreground) | **~270 ms** |
-| Chrome | OCR fallback | **~383 ms** |
-| VS Code | OCR (Electron) | **~457 ms** |
-| Explorer | UIA | **~420 ms** |
-
-Honest note: total RAM is still dominated by WebView2, the Chromium-based OS runtime Electron also uses. The rewrite wins on ~10× faster startup, ~65× smaller distribution, removing the 122 MB Python process, and 20–30× lower hotkey latency.
+Capture uses `BitBlt` with a `PrintWindow` fallback, and the screen capsule is excluded from captures.
 
 ## Install
 
@@ -100,9 +102,9 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut.AI_1.0.5_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut.AI_1.0.5_x64_en-US.msi` | MSI installer for managed deployment |
-| `shortcut-ai_1.0.5_x64-portable.zip` | Portable, extract and run |
+| `Shortcut.AI_2.0.0_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `shortcut-ai_2.0.0_x64-portable.zip` | Portable, extract and run `shortcut-ai.exe` |
+| `latest.json` + `.sig` | Signed minisign update manifest |
 | [Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2) | Sideload APK for Android 12+ |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
@@ -111,12 +113,12 @@ Windows builds are **unsigned**. On first run SmartScreen may show
 1. Click **More info**.
 2. Click **Run anyway**.
 
-Verify the SHA-256 checksum published with the release before running the
-installer. The source is public, so you can also build it yourself.
+Verify the SHA-256 checksum in `SHA256SUMS.txt` before running the installer.
+The source is public, so you can also build it yourself.
 
 ## Run
 
-Requirements: **Windows 10/11** (WebView2 preinstalled) and **Rust 1.80+** to build.
+Requirements: **Windows 10/11** with DirectX 12 (GPU or WARP), and **Rust 1.95+** to build.
 
 ```bat
 start.bat
@@ -126,25 +128,34 @@ Manual:
 
 ```bash
 cargo run --release -p shortcut-ai
+cargo run --release -p shortcut-ai -- --settings
 ```
 
-Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global shortcuts are exclusive — change them in Settings if they conflict.
+Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global shortcuts are exclusive — change them in Settings if they conflict. Settings, history, and credentials from v1.x keep working (`%USERPROFILE%\.shortcut-ai` layout unchanged).
 
 ## Build the installer
 
-```bash
-npx --yes @tauri-apps/cli@2 build
+Requires [NSIS 3](https://nsis.sourceforge.io/) (`makensis` in `PATH`):
+
+```powershell
+cargo build --release --locked -p shortcut-ai
+New-Item -ItemType Directory -Force dist | Out-Null
+makensis /DVERSION=2.0.0 installer\shortcut-ai.nsi
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_1.0.5_x64-setup.exe` and `.../msi/Shortcut AI_1.0.5_x64_en-US.msi`.
+Output: `dist\Shortcut.AI_2.0.0_x64-setup.exe`.
+
+The `.github/workflows/release.yml` workflow (tag `vX.Y.Z`) runs tests, builds the release
+binary, builds the NSIS installer, signs it with the minisign key
+(`TAURI_SIGNING_PRIVATE_KEY`), writes `latest.json`, a portable zip, and
+`SHA256SUMS.txt`, then publishes the GitHub Release.
 
 ## Security
 
-- No local HTTP server; UI ↔ core uses Tauri IPC.
-- Strict CSP and a minimal capability set.
-- AI output links are limited to `http`, `https`, `mailto` and opened by the OS shell.
-- API keys live in the **Windows Credential Manager** (DPAPI), never in `config.json`.
-- **Signed updates**: artifacts are verified against the minisign public key embedded in the app; build checksums are still published.
+- **No HTTP server / WebView.** Native Rust UI, no web content or IPC.
+- **AI output links** are limited to `http`, `https`, `mailto` and opened by the OS shell.
+- **API keys** live in the **Windows Credential Manager** (DPAPI), never in `config.json`.
+- **Signed updates**: the installer is verified against the minisign public key embedded in the app before running silently; build checksums are still published.
 - **On-demand screen capture**: no background capture, no network until an action is chosen.
 - **App denylist** + UIA password-field detection + API key/bearer/email/card redaction (Luhn) **in text**; screenshots included for vision actions are sent as-is.
 - **Prompt injection**: screen content is wrapped in `<screen_context>` and marked as untrusted data; it cannot trigger tools automatically.
@@ -152,11 +163,17 @@ Outputs `target/release/bundle/nsis/Shortcut AI_1.0.5_x64-setup.exe` and `.../ms
 
 ## Data & migration
 
-Everything stays in `~/.shortcut-ai` (v1.0 moves `~/.rightclick-ai` automatically; override with `SHORTCUT_AI_DATA`, the legacy `RIGHTCLICK_AI_DATA` is still read).
-`config.json` keeps the old shape plus the new screen fields; `custom_prompts.json` gains eight screen actions; `history.db` adds `source/app/title/url` and a `screen_thumbs` table. Existing API keys move from the old `rightclick-ai` Credential Manager targets to `shortcut-ai` once, with a one-time Fernet migration for the Python store.
+Everything stays in `~/.shortcut-ai` (override with `SHORTCUT_AI_DATA`; legacy `RIGHTCLICK_AI_DATA` is still read):
 
-If the old folder cannot be moved, v1.0 copies the files and leaves the old
-folder as a backup. The legacy `RIGHTCLICK_AI_LOG` variable is still read.
+| File | Compatibility |
+|---|---|
+| `config.json` | Old shape + screen fields; API keys stay placeholders |
+| `custom_prompts.json` | Old prompts + 8 screen actions + custom prompts |
+| `history.db` | Old schema + `source/app/title/url` + `screen_thumbs` |
+| Credential Manager | Targets `shortcut-ai` / `provider@shortcut-ai`; one-time migration from `rightclick-ai` / Python |
+| `keys.json` + `.encryption_key` | Legacy Fernet store decrypted once and moved to the vault |
+
+No need to re-enter API keys. Screen history stores text + metadata; encrypted previews expire after 24 hours.
 
 ## Development
 
@@ -166,7 +183,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**78 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers (with a line-length cap), Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**77 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, minisign signature verification, and screen text cleanup.
 
 Context probe:
 
@@ -178,22 +195,12 @@ Technical details and limitations: [docs/SCREEN_CONTEXT.md](docs/SCREEN_CONTEXT.
 
 ## Android (v1.2.2, sideload)
 
-Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code,
-limits and build steps are in [android/README.md](android/README.md). The signed
-APK is published through the
-[Android v1.2.2 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
-
-| Action panel | Vision / panel |
-|---|---|
-| ![Android panel](docs/screenshots/android-home.png) | ![Android vision](docs/screenshots/android-panel.png) |
+Floating bubble + MediaProjection + ML Kit OCR, no Accessibility Service. Code, limits and build steps are in [android/README.md](android/README.md). The signed APK is published through the [Android v1.2.2 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
 
 ## License
 
-Shortcut AI source code is licensed under the **GNU General Public License
-v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE).
+Shortcut AI source code is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE).
 
-The "Shortcut AI" name, logo, icon and wordmark are brand assets and are **not**
-licensed as trademarks by the GPL. Rebuilds may be distributed as long as the
-source is available and the license is preserved.
+The "Shortcut AI" name, logo, icon and wordmark are brand assets and are **not** licensed as trademarks by the GPL. Rebuilds may be distributed as long as the source is available and the license is preserved.
 
 Third-party dependency licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

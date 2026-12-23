@@ -1,4 +1,4 @@
-//! Application facade shared by the Tauri commands.
+//! Application facade shared by the native desktop UI.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

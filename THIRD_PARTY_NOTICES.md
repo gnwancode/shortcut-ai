@@ -11,12 +11,14 @@ license metadata can be listed with `cargo metadata` or `cargo-deny`.
 
 | Crate | License | Use |
 |---|---|---|
-| tauri | MIT OR Apache-2.0 | Desktop shell |
-| tauri-plugin-clipboard-manager | MIT OR Apache-2.0 | Clipboard access |
-| tauri-plugin-global-shortcut | MIT OR Apache-2.0 | Global hotkeys |
-| tauri-plugin-single-instance | MIT OR Apache-2.0 | Single instance |
-| tauri-plugin-dialog | MIT OR Apache-2.0 | File dialogs |
-| tauri-plugin-updater | MIT OR Apache-2.0 | Signed updates |
+| eframe / egui / egui-wgpu | MIT OR Apache-2.0 | Native desktop UI and rendering |
+| wgpu | MIT OR Apache-2.0 | DirectX 12 rendering backend |
+| tray-icon | MIT OR Apache-2.0 | System tray icon and menu |
+| global-hotkey | MIT OR Apache-2.0 | Global hotkeys |
+| arboard | MIT OR Apache-2.0 | Clipboard text/image access |
+| rfd | MIT OR Apache-2.0 | Native file dialogs |
+| single-instance | MIT OR Apache-2.0 | Single-instance mutex |
+| minisign-verify | MIT | Update signature verification |
 | reqwest | MIT OR Apache-2.0 | HTTP client |
 | tokio | MIT | Async runtime |
 | tokio-util | MIT | Cancellation tokens |
@@ -42,8 +44,9 @@ license metadata can be listed with `cargo metadata` or `cargo-deny`.
 
 ## Fonts and assets
 
-The UI uses fonts installed with Windows and Android (Segoe UI, Cascadia,
-Roboto). No font files are redistributed. The app icon and wordmark are
+The UI bundles egui's default fonts (Ubuntu-Light, Hack, Noto Emoji and
+emoji-icon-font) under their respective open-source licenses. System fonts
+may be used as fallbacks. The app icon and wordmark are
 Shortcut AI brand assets and are not covered by the GPL; see README.
 
 ## Services

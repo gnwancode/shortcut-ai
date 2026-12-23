@@ -8,7 +8,6 @@ authors.workspace = true
 [dependencies]
 serde = { workspace = true }
 thiserror.workspace = true
-tracing.workspace = true
 regex = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 pollster = "1.0.3"
