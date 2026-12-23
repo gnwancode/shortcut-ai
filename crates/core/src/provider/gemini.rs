@@ -201,25 +201,24 @@ pub async fn stream(
     })
 }
 
-pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
+pub async fn probe(provider: &ConfiguredProvider) -> (bool, Vec<String>) {
     let fallback = || vec!["gemini-2.5-flash".to_string(), "gemini-2.5-pro".to_string()];
 
     let response = provider
         .client
         .get(format!("{}/models", provider.base_url))
         .header("x-goog-api-key", provider.key())
-        .timeout(Duration::from_secs(6))
+        .timeout(Duration::from_secs(12))
         .send()
         .await;
-
     let Ok(response) = response else {
-        return Ok(fallback());
+        return (false, fallback());
     };
     if !response.status().is_success() {
-        return Ok(fallback());
+        return (false, fallback());
     }
     let Ok(value) = response.json::<Value>().await else {
-        return Ok(fallback());
+        return (false, fallback());
     };
 
     let mut models: Vec<String> = value["models"]
@@ -236,22 +235,18 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
     models.sort();
     models.dedup();
     if models.is_empty() {
-        Ok(fallback())
+        (true, fallback())
     } else {
-        Ok(models)
+        (true, models)
     }
 }
 
+pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
+    Ok(probe(provider).await.1)
+}
+
 pub async fn health(provider: &ConfiguredProvider) -> bool {
-    provider
-        .client
-        .get(format!("{}/models", provider.base_url))
-        .header("x-goog-api-key", provider.key())
-        .timeout(Duration::from_secs(4))
-        .send()
-        .await
-        .map(|response| response.status().is_success())
-        .unwrap_or(false)
+    probe(provider).await.0
 }
 #[cfg(test)]
 mod tests {

@@ -6,13 +6,13 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.4-amber)
+![Version](https://img.shields.io/badge/Version-1.0.5-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Version 1.0.4 is a security and reliability audit release: Settings buttons
-work again under the strict CSP, text redaction/privacy copy is accurate,
-Android updates require a checksum, history gains pagination + previews, and
-the Android theme matches the obsidian/amber palette. The foundation stays
+Version 1.0.5 fixes the OpenCode Go model list not appearing in Settings:
+provider checks now use a single `/models` request with a longer 12-second
+timeout plus a model fallback, status returns up to 80 models, and a model
+picker dropdown sits alongside the manual input. The foundation stays
 **Rust + Tauri 2**, with no local HTTP server and no Python/Node at runtime.
 Android ships separately in the
 [Android v1.2.2 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
@@ -100,9 +100,9 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut.AI_1.0.4_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `Shortcut.AI_1.0.4_x64_en-US.msi` | MSI installer for managed deployment |
-| `shortcut-ai_1.0.4_x64-portable.zip` | Portable, extract and run |
+| `Shortcut.AI_1.0.5_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `Shortcut.AI_1.0.5_x64_en-US.msi` | MSI installer for managed deployment |
+| `shortcut-ai_1.0.5_x64-portable.zip` | Portable, extract and run |
 | [Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2) | Sideload APK for Android 12+ |
 
 Windows builds are **unsigned**. On first run SmartScreen may show
@@ -136,7 +136,7 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 npx --yes @tauri-apps/cli@2 build
 ```
 
-Outputs `target/release/bundle/nsis/Shortcut AI_1.0.4_x64-setup.exe` and `.../msi/Shortcut AI_1.0.4_x64_en-US.msi`.
+Outputs `target/release/bundle/nsis/Shortcut AI_1.0.5_x64-setup.exe` and `.../msi/Shortcut AI_1.0.5_x64_en-US.msi`.
 
 ## Security
 
@@ -166,7 +166,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**76 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers (with a line-length cap), Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**78 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers (with a line-length cap), Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 

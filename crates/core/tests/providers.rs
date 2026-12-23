@@ -214,6 +214,37 @@ async fn provider_error_body_is_surfaced() {
 }
 
 #[tokio::test]
+async fn opencode_probe_returns_models_in_one_request() {
+    let server = MockServer::start().await;
+    let body =
+        r#"{"object":"list","data":[{"id":"deepseek-v4.1-flash"},{"id":"claude-haiku-5-5"}]}"#;
+
+    Mock::given(method("GET"))
+        .and(path("/models"))
+        .and(wiremock::matchers::header(
+            "x-opencode-session",
+            "shortcutai-desktop",
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_string(body))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let provider = provider(Kind::OpenCode, server.uri());
+    let (healthy, models) = provider.probe().await;
+    assert!(healthy);
+    assert_eq!(models, vec!["claude-haiku-5-5", "deepseek-v4.1-flash"]);
+}
+
+#[tokio::test]
+async fn opencode_probe_falls_back_when_offline() {
+    let provider = provider(Kind::OpenCode, "http://127.0.0.1:1".to_string());
+    let (healthy, models) = provider.probe().await;
+    assert!(!healthy);
+    assert_eq!(models, vec!["test-model"]);
+}
+
+#[tokio::test]
 async fn cancellation_stops_the_stream() {
     let server = MockServer::start().await;
 

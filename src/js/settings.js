@@ -127,6 +127,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.querySelectorAll('.clear-key-btn[data-provider]').forEach(btn => {
     btn.addEventListener('click', () => clearProviderKey(btn.dataset.provider));
   });
+  document.getElementById('opencode-model-select')?.addEventListener('change', (e) => {
+    if (!e.target.value) return;
+    const input = document.getElementById('opencode-model');
+    if (input) input.value = e.target.value;
+  });
 
   // Load settings with retry (backend might not be ready yet)
   await loadSettingsWithRetry(5);
@@ -409,6 +414,12 @@ async function checkProviderStatus(force = false) {
       if (!badge) return;
       badge.style.color = '';
 
+      // Model list is useful even when the provider is currently offline or
+      // not yet active; populate the OpenCode Go picker independently.
+      if (p.name === 'opencode' && p.models && p.models.length > 0) {
+        populateOpenCodeModels(p.models);
+      }
+
       if (p.name !== 'ollama' && !p.configured) {
         badge.className = 'badge';
         badge.textContent = 'Belum ada kunci';
@@ -428,16 +439,6 @@ async function checkProviderStatus(force = false) {
           select.replaceChildren(...p.models.map(m => new Option(m, m)));
           if (p.models.includes(prev)) select.value = prev;
         }
-        if (p.name === 'opencode' && p.models.length > 0) {
-          const list = document.getElementById('opencode-models');
-          if (list) {
-            list.replaceChildren(...p.models.map(m => {
-              const option = document.createElement('option');
-              option.value = m;
-              return option;
-            }));
-          }
-        }
       } else {
         badge.className = 'badge badge-error';
         badge.textContent = 'Offline';
@@ -447,6 +448,27 @@ async function checkProviderStatus(force = false) {
   } catch (err) {
     console.error('Failed to check providers:', err);
     return false;
+  }
+}
+
+function populateOpenCodeModels(models) {
+  const unique = Array.from(new Set(models)).sort();
+  const list = document.getElementById('opencode-models');
+  if (list) {
+    list.replaceChildren(...unique.map(m => {
+      const option = document.createElement('option');
+      option.value = m;
+      return option;
+    }));
+  }
+  const select = document.getElementById('opencode-model-select');
+  if (select) {
+    const input = document.getElementById('opencode-model');
+    const current = input?.value.trim() || '';
+    select.replaceChildren(new Option('Pilih model dari daftar…', ''));
+    unique.forEach(m => select.appendChild(new Option(m, m)));
+    select.value = unique.includes(current) ? current : '';
+    select.style.display = unique.length > 0 ? '' : 'none';
   }
 }
 

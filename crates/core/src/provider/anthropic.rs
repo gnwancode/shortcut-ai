@@ -188,31 +188,32 @@ const FALLBACK_MODELS: [&str; 3] = [
     "claude-sonnet-5-5",
 ];
 
-pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
-    let fallback = || {
-        FALLBACK_MODELS
-            .iter()
-            .map(|model| model.to_string())
-            .collect::<Vec<_>>()
-    };
+fn fallback_models() -> Vec<String> {
+    FALLBACK_MODELS
+        .iter()
+        .map(|model| model.to_string())
+        .collect()
+}
 
+/// Fetches reachability + models in one request so slow networks do not pay
+/// for two sequential round-trips.
+pub async fn probe(provider: &ConfiguredProvider) -> (bool, Vec<String>) {
     let response = provider
         .client
-        .get(format!("{}/models?limit=20", provider.base_url))
+        .get(format!("{}/models?limit=50", provider.base_url))
         .header("x-api-key", provider.key())
         .header("anthropic-version", ANTHROPIC_VERSION)
-        .timeout(Duration::from_secs(6))
+        .timeout(Duration::from_secs(12))
         .send()
         .await;
-
     let Ok(response) = response else {
-        return Ok(fallback());
+        return (false, fallback_models());
     };
     if !response.status().is_success() {
-        return Ok(fallback());
+        return (false, fallback_models());
     }
     let Ok(value) = response.json::<Value>().await else {
-        return Ok(fallback());
+        return (false, fallback_models());
     };
 
     let mut models: Vec<String> = value["data"]
@@ -227,23 +228,18 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
     models.sort();
     models.truncate(20);
     if models.is_empty() {
-        Ok(fallback())
+        (true, fallback_models())
     } else {
-        Ok(models)
+        (true, models)
     }
 }
 
+pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
+    Ok(probe(provider).await.1)
+}
+
 pub async fn health(provider: &ConfiguredProvider) -> bool {
-    provider
-        .client
-        .get(format!("{}/models?limit=1", provider.base_url))
-        .header("x-api-key", provider.key())
-        .header("anthropic-version", ANTHROPIC_VERSION)
-        .timeout(Duration::from_secs(4))
-        .send()
-        .await
-        .map(|response| response.status().is_success())
-        .unwrap_or(false)
+    probe(provider).await.0
 }
 #[cfg(test)]
 mod tests {

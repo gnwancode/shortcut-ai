@@ -6,15 +6,15 @@
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-1.0.4-amber)
+![Version](https://img.shields.io/badge/Version-1.0.5-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Versi 1.0.4 adalah rilis audit keamanan dan keandalan: tombol Pengaturan
-kembali berfungsi di bawah CSP ketat, redaksi teks/klaim privasi diperjelas,
-update Android wajib checksum, riwayat punya paginasi + pratinjau layar, dan
-tema Android diselaraskan dengan palet obsidian/amber. Fondasinya tetap
-**Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat runtime.
-Android tersedia terpisah di
+Versi 1.0.5 memperbaiki daftar model OpenCode Go yang tidak muncul di
+Pengaturan: pengecekan provider kini memakai satu request `/models` dengan
+timeout lebih longgar (12 detik) plus fallback model, status mengambil sampai
+80 model, dan tersedia dropdown pemilih model selain input manual. Fondasi
+tetap **Rust + Tauri 2**, tanpa server HTTP lokal, tanpa Python/Node saat
+runtime. Android tersedia terpisah di
 [rilis Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
 
 > **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
@@ -121,9 +121,9 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut.AI_1.0.4_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `Shortcut.AI_1.0.4_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
-| `shortcut-ai_1.0.4_x64-portable.zip` | Portable, ekstrak lalu jalankan |
+| `Shortcut.AI_1.0.5_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `Shortcut.AI_1.0.5_x64_en-US.msi` | Installer MSI untuk deployment terkelola |
+| `shortcut-ai_1.0.5_x64-portable.zip` | Portable, ekstrak lalu jalankan |
 | [Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2) | APK sideload untuk HP Android 12+ |
 
 Build Windows **belum ditandatangani**. Saat pertama dijalankan, SmartScreen
@@ -169,8 +169,8 @@ npx --yes @tauri-apps/cli@2 build
 Hasil:
 
 ```
-target/release/bundle/nsis/Shortcut AI_1.0.4_x64-setup.exe
-target/release/bundle/msi/Shortcut AI_1.0.4_x64_en-US.msi
+target/release/bundle/nsis/Shortcut AI_1.0.5_x64-setup.exe
+target/release/bundle/msi/Shortcut AI_1.0.5_x64_en-US.msi
 ```
 
 ## 🔐 Keamanan
@@ -210,7 +210,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**76 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS (termasuk paginasi offset), escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider (batas panjang baris), system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**78 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS (termasuk paginasi offset), escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider (batas panjang baris), system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 

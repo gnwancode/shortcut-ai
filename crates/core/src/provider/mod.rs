@@ -268,11 +268,16 @@ impl ConfiguredProvider {
     }
 
     pub async fn health(&self) -> bool {
+        self.probe().await.0
+    }
+
+    /// Single-request reachability + model list probe.
+    pub async fn probe(&self) -> (bool, Vec<String>) {
         match self.kind {
-            Kind::Ollama => ollama::health(self).await,
-            Kind::Anthropic => anthropic::health(self).await,
-            Kind::Gemini => gemini::health(self).await,
-            Kind::OpenAI | Kind::OpenRouter | Kind::OpenCode => openai::health(self).await,
+            Kind::Ollama => ollama::probe(self).await,
+            Kind::Anthropic => anthropic::probe(self).await,
+            Kind::Gemini => gemini::probe(self).await,
+            Kind::OpenAI | Kind::OpenRouter | Kind::OpenCode => openai::probe(self).await,
         }
     }
 

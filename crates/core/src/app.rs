@@ -20,7 +20,7 @@ use crate::provider::{ConfiguredProvider, Kind, Message, ProviderStatus};
 use crate::secret;
 
 const STATUS_TTL: Duration = Duration::from_secs(60);
-const STATUS_TIMEOUT: Duration = Duration::from_secs(9);
+const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_FOLLOW_UP_ANSWER_CHARS: usize = 40_000;
 
 #[derive(Debug, Clone, Default)]
@@ -440,16 +440,10 @@ impl App {
             };
             if let Ok(provider) = ConfiguredProvider::from_settings(name, settings, api_key, client)
             {
-                let probe = async {
-                    if !provider.health().await {
-                        return (false, Vec::new());
-                    }
-                    let models = provider.list_models().await.unwrap_or_default();
-                    (true, models)
-                };
-                if let Ok((ok, list)) = tokio::time::timeout(STATUS_TIMEOUT, probe).await {
+                if let Ok((ok, list)) = tokio::time::timeout(STATUS_TIMEOUT, provider.probe()).await
+                {
                     healthy = ok;
-                    models = list.into_iter().take(20).collect();
+                    models = list.into_iter().take(80).collect();
                 }
             }
         }

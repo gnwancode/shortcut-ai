@@ -152,22 +152,22 @@ pub async fn stream(
     })
 }
 
-pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
+pub async fn probe(provider: &ConfiguredProvider) -> (bool, Vec<String>) {
+    let fallback = || vec!["llama3.2".to_string()];
     let response = provider
         .client
         .get(format!("{}/api/tags", provider.base_url))
-        .timeout(Duration::from_secs(6))
+        .timeout(Duration::from_secs(8))
         .send()
         .await;
-
     let Ok(response) = response else {
-        return Ok(vec!["llama3.2".to_string()]);
+        return (false, fallback());
     };
     if !response.status().is_success() {
-        return Ok(vec!["llama3.2".to_string()]);
+        return (false, fallback());
     }
     let Ok(value) = response.json::<Value>().await else {
-        return Ok(vec!["llama3.2".to_string()]);
+        return (false, fallback());
     };
 
     let mut models: Vec<String> = value["models"]
@@ -181,19 +181,16 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
         .unwrap_or_default();
     models.sort();
     if models.is_empty() {
-        Ok(vec!["llama3.2".to_string()])
+        (true, fallback())
     } else {
-        Ok(models)
+        (true, models)
     }
 }
 
+pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
+    Ok(probe(provider).await.1)
+}
+
 pub async fn health(provider: &ConfiguredProvider) -> bool {
-    provider
-        .client
-        .get(format!("{}/api/tags", provider.base_url))
-        .timeout(Duration::from_secs(4))
-        .send()
-        .await
-        .map(|response| response.status().is_success())
-        .unwrap_or(false)
+    probe(provider).await.0
 }

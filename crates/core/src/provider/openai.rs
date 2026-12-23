@@ -172,37 +172,31 @@ pub async fn stream(
     })
 }
 
-pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
-    let response = provider
+fn models_request(provider: &ConfiguredProvider) -> RequestBuilder {
+    let request = provider
         .client
         .get(format!("{}/models", provider.base_url))
-        .bearer_auth(provider.key())
-        .timeout(Duration::from_secs(6))
-        .send()
-        .await;
-
-    let fallback = || -> Vec<String> {
-        if provider.kind == Kind::OpenAI {
-            vec![
-                "gpt-4o".to_string(),
-                "gpt-4o-mini".to_string(),
-                "o3-mini".to_string(),
-            ]
-        } else {
-            vec![provider.default_model.clone()]
-        }
-    };
-
-    let Ok(response) = response else {
-        return Ok(fallback());
-    };
-    if !response.status().is_success() {
-        return Ok(fallback());
+        .bearer_auth(provider.key());
+    if provider.kind == Kind::OpenCode {
+        request.header("x-opencode-session", "shortcutai-desktop")
+    } else {
+        request
     }
-    let Ok(value) = response.json::<Value>().await else {
-        return Ok(fallback());
-    };
+}
 
+fn fallback_models(provider: &ConfiguredProvider) -> Vec<String> {
+    if provider.kind == Kind::OpenAI {
+        vec![
+            "gpt-4o".to_string(),
+            "gpt-4o-mini".to_string(),
+            "o3-mini".to_string(),
+        ]
+    } else {
+        vec![provider.default_model.clone()]
+    }
+}
+
+fn parse_models(provider: &ConfiguredProvider, value: &Value) -> Vec<String> {
     let mut models: Vec<String> = value["data"]
         .as_array()
         .map(|entries| {
@@ -219,31 +213,40 @@ pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
                 .collect()
         })
         .unwrap_or_default();
-
     models.sort();
     models.dedup();
-    models.truncate(50);
+    models.truncate(80);
+    models
+}
+
+/// One request that returns both reachability and the model list. Keeps slow
+/// provider endpoints (e.g. OpenCode Go) from paying twice for health + list.
+pub async fn probe(provider: &ConfiguredProvider) -> (bool, Vec<String>) {
+    let response = models_request(provider)
+        .timeout(Duration::from_secs(12))
+        .send()
+        .await;
+    let Ok(response) = response else {
+        return (false, fallback_models(provider));
+    };
+    if !response.status().is_success() {
+        return (false, fallback_models(provider));
+    }
+    let Ok(value) = response.json::<Value>().await else {
+        return (false, fallback_models(provider));
+    };
+    let models = parse_models(provider, &value);
     if models.is_empty() {
-        Ok(fallback())
+        (true, fallback_models(provider))
     } else {
-        Ok(models)
+        (true, models)
     }
 }
 
+pub async fn list_models(provider: &ConfiguredProvider) -> Result<Vec<String>> {
+    Ok(probe(provider).await.1)
+}
+
 pub async fn health(provider: &ConfiguredProvider) -> bool {
-    let request = provider
-        .client
-        .get(format!("{}/models", provider.base_url))
-        .bearer_auth(provider.key())
-        .timeout(Duration::from_secs(4));
-    let request = if provider.kind == Kind::OpenCode {
-        request.header("x-opencode-session", "shortcutai-desktop")
-    } else {
-        request
-    };
-    request
-        .send()
-        .await
-        .map(|response| response.status().is_success())
-        .unwrap_or(false)
+    probe(provider).await.0
 }
