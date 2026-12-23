@@ -14,7 +14,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
@@ -256,13 +255,13 @@ class BubbleService : Service() {
             text = "✦"
             textSize = 26f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Palette.TextInt)
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF6D5EF8.toInt(), 0xFF3B82F6.toInt())
+                intArrayOf(Palette.AccentInt, Palette.AccentHoverInt)
             ).apply {
                 shape = GradientDrawable.OVAL
-                setStroke(dp(1), 0x55FFFFFF)
+                setStroke(dp(1), 0x55F5A524)
             }
             elevation = dp(10).toFloat()
         }
@@ -323,7 +322,7 @@ class BubbleService : Service() {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(16))
-            background = rounded(0xF21A1A24.toInt(), dp(20), 0x33FFFFFF)
+            background = rounded(Palette.ElevatedInt, dp(20), Palette.BorderInt)
             elevation = dp(12).toFloat()
         }
 
@@ -334,7 +333,7 @@ class BubbleService : Service() {
         val title = TextView(this).apply {
             text = "Shortcut AI"
             textSize = 16f
-            setTextColor(0xFFF4F4FA.toInt())
+            setTextColor(Palette.TextInt)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val copy = actionText("Salin")
@@ -347,14 +346,14 @@ class BubbleService : Service() {
         statusText = TextView(this).apply {
             text = "Siap membaca layar. Pilih aksi."
             textSize = 12f
-            setTextColor(0xFF9CA3AF.toInt())
+            setTextColor(Palette.TextTertiaryInt)
             setPadding(0, dp(6), 0, dp(10))
         }
         card.addView(statusText)
 
         resultText = TextView(this).apply {
             textSize = 14f
-            setTextColor(0xFFE8E8F0.toInt())
+            setTextColor(Palette.TextInt)
             setTextIsSelectable(true)
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(dp(2), dp(2), dp(2), dp(2))
@@ -406,9 +405,9 @@ class BubbleService : Service() {
         askInput = EditText(this).apply {
             hint = "Tanya lanjutan…"
             textSize = 14f
-            setTextColor(0xFFF4F4FA.toInt())
-            setHintTextColor(0xFF7C8296.toInt())
-            background = rounded(0xFF242432.toInt(), dp(12), 0x22FFFFFF)
+            setTextColor(Palette.TextInt)
+            setHintTextColor(Palette.TextTertiaryInt)
+            background = rounded(Palette.RaisedInt, dp(12), Palette.BorderInt)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND
@@ -455,7 +454,7 @@ class BubbleService : Service() {
     }
 
     private fun submitQuestion() {
-        val question = askInput?.text?.toString()?.trim().orEmpty()
+        val question = Privacy.redact(askInput?.text?.toString()?.trim().orEmpty())
         if (question.isEmpty()) return
         askInput?.setText("")
         askInput?.clearFocus()
@@ -561,7 +560,7 @@ class BubbleService : Service() {
         busy = true
         currentCall = null
         stopButton?.visibility = View.VISIBLE
-        setStatus(if (action == "read") "Membaca layar?" else "Menghubungi provider?")
+        setStatus(if (action == "read") "Membaca layar…" else "Menghubungi provider…")
         scope.launch {
             var cropped: Bitmap? = null
             try {
@@ -578,7 +577,7 @@ class BubbleService : Service() {
                         return@launch
                     }
                     showResult(text)
-                    setStatus("${text.length} karakter ? teks layar")
+                    setStatus("${text.length} karakter · teks layar")
                     return@launch
                 }
 
@@ -589,7 +588,7 @@ class BubbleService : Service() {
                 val requestTurns = conversation.toList() + ChatMessage("user", prompt, image)
                 resultText?.text = ""
                 resultScroll?.visibility = View.VISIBLE
-                setStatus("Menghubungi ${AppConfig.model(this@BubbleService)}?")
+                setStatus("Menghubungi ${AppConfig.model(this@BubbleService)}…")
 
                 val result = Api.complete(
                     this@BubbleService,
@@ -600,8 +599,8 @@ class BubbleService : Service() {
                 conversation += ChatMessage("user", prompt)
                 conversation += ChatMessage("assistant", result.text)
                 showResult(result.text)
-                val tokens = result.totalTokens?.let { " ? $it token" }.orEmpty()
-                val cost = result.cost?.takeIf { it > 0 }?.let { " ? $${"%.4f".format(Locale.US, it)}" }.orEmpty()
+                val tokens = result.totalTokens?.let { " · $it token" }.orEmpty()
+                val cost = result.cost?.takeIf { it > 0 }?.let { " · $${"%.4f".format(Locale.US, it)}" }.orEmpty()
                 setStatus("Selesai$tokens$cost")
                 if (!AppConfig.incognito(this@BubbleService)) {
                     history.add(action, text.ifBlank { prompt }, result.text)
@@ -655,7 +654,6 @@ class BubbleService : Service() {
         .replace(Regex("`([^`]+)`"), "$1")
         .replace(Regex("(?m)^#{1,6}\\s+"), "")
         .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
-        .replace(Regex("(?m)^\\?\\s+"), "• ")
 
     private fun setStatus(text: String) {
         statusText?.text = text
@@ -666,7 +664,7 @@ class BubbleService : Service() {
     private fun chooseRegion() {
         if (busy) return
         busy = true
-        setStatus("Menyiapkan pemilihan area?")
+        setStatus("Menyiapkan pemilihan area…")
         scope.launch {
             try {
                 val bitmap = captureBitmap()
@@ -683,14 +681,14 @@ class BubbleService : Service() {
         removeRegionOverlay()
         panel?.visibility = View.GONE
         bubble?.visibility = View.GONE
-        setStatus("Tarik kotak untuk memilih area?")
+        setStatus("Tarik kotak untuk memilih area")
         val view = RegionView(this) { rect ->
             removeRegionOverlay()
             panel?.visibility = View.VISIBLE
             if (rect != null && rect.width() > dp(24) && rect.height() > dp(24)) {
                 handleAction("vision", bitmapOverride = bitmap, region = rect)
             } else {
-                setStatus("Area terlalu kecil ? coba lagi")
+                setStatus("Area terlalu kecil — coba lagi")
             }
         }
         val params = WindowManager.LayoutParams(
@@ -726,7 +724,7 @@ class BubbleService : Service() {
         val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         speechRecognizer = recognizer
         recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = setStatus("Mendengarkan?")
+            override fun onReadyForSpeech(params: Bundle?) = setStatus("Mendengarkan…")
             override fun onBeginningOfSpeech() = Unit
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -782,7 +780,7 @@ class BubbleService : Service() {
 
     private fun button(label: String, onClick: () -> Unit): TextView =
         actionText(label).apply {
-            background = rounded(0xFF2A2A3A.toInt(), dp(12), 0x22FFFFFF)
+            background = rounded(Palette.RaisedInt, dp(12), Palette.BorderInt)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnClickListener { onClick() }
         }
@@ -791,7 +789,7 @@ class BubbleService : Service() {
         text = label
         textSize = 13f
         gravity = Gravity.CENTER
-        setTextColor(0xFFE8E8F0.toInt())
+        setTextColor(Palette.TextInt)
         setPadding(dp(10), dp(8), dp(10), dp(8))
         isClickable = true
         isFocusable = true
@@ -824,14 +822,14 @@ private class RegionView(
     private val onSelected: (Rect?) -> Unit
 ) : View(context) {
     private val dim = Paint().apply { color = 0x99000000.toInt() }
-    private val fill = Paint().apply { color = 0x334F8CFF }
+    private val fill = Paint().apply { color = 0x33F5A524 }
     private val border = Paint().apply {
-        color = 0xFF8B7CFF.toInt()
+        color = Palette.AccentInt
         style = Paint.Style.STROKE
         strokeWidth = 4f
     }
     private val hint = Paint().apply {
-        color = Color.WHITE
+        color = Palette.TextInt
         textSize = 44f
         textAlign = Paint.Align.CENTER
         isAntiAlias = true

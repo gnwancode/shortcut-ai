@@ -15,13 +15,16 @@ No Accessibility Service, no Play Store, no background screen recording.
 - **Streaming answers** with a real **Stop** button; one HTTP call at a time.
 - **Voice input** (Android SpeechRecognizer) and **read aloud** (TTS).
 - **Share target** — share text from another app into Shortcut AI.
-- **History** with search, favourites, delete, and Markdown export/share.
+- **History** with search, favourites, clear, and Markdown share.
 - **Incognito** mode: answers are not written to history.
-- **Local redaction** of API keys, emails and Luhn-valid card numbers before any
-  provider call.
-- **Signed in-app updater** — checks GitHub Releases, downloads the APK, verifies
-  `SHA256SUMS.txt`, then opens the Android installer.
-- OpenAI-compatible (default OpenCode Go), Anthropic, and Gemini providers.
+- **Local redaction** of API keys, emails and Luhn-valid card numbers in OCR text,
+  shared text and follow-up questions before provider calls. Screenshots sent for
+  vision are not redacted.
+- **Checksum-verified in-app updater** — checks GitHub Releases, downloads the APK,
+  requires a matching SHA-256 entry in `SHA256SUMS.txt` (fail closed), then opens
+  the Android installer. Android's package manager still enforces the APK signing key.
+- OpenAI-compatible (default OpenCode Go), Anthropic, and Gemini providers, all with
+  streaming and a working Stop button.
 - API key encrypted with Android Keystore AES-GCM.
 - `minSdk 31` (Android 12+), arm64 phone recommended.
 
@@ -40,7 +43,7 @@ Gradle Kotlin DSL + AGP 8.7.3. With Android SDK and JDK 17:
 
 ```bash
 cd android
-gradle assembleDebug
+./gradlew assembleDebug          # Windows: gradlew.bat assembleDebug
 ```
 
 Release signing uses environment variables:
@@ -61,9 +64,10 @@ shadowed.
 ## Security and privacy
 
 - Screen content is captured only after an explicit action.
-- OCR runs locally; only the OCR text or a downscaled JPEG is sent to the
-  provider you configure.
+- OCR runs locally; only the redacted OCR text or a downscaled JPEG is sent to the
+  provider you configure. Vision screenshots are not redacted.
 - The API key is never written in plaintext; `allowBackup=false`.
+- The release build enables R8 minification and resource shrinking.
 - This is a personal sideload build: review the source before installing.
 
 ## Known limits

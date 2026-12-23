@@ -69,21 +69,6 @@ class HistoryStore(context: Context) :
         writableDatabase.update("history", values, "id = ?", arrayOf(id.toString()))
     }
 
-    fun delete(id: Long) {
-        writableDatabase.delete("history", "id = ?", arrayOf(id.toString()))
-    }
-
-    fun exportMarkdown(entries: List<HistoryEntry>): String = buildString {
-        appendLine("# Shortcut AI - Android History")
-        appendLine()
-        entries.forEach { entry ->
-            appendLine("## ${entry.action} · ${entry.createdAt}")
-            appendLine()
-            appendLine(entry.output)
-            appendLine()
-        }
-    }
-
     fun clear() {
         writableDatabase.delete("history", null, null)
     }

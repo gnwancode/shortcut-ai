@@ -14,7 +14,7 @@ Ctrl+Shift+S
    │
    ├─ denylist / window milik Shortcut AI  ──► tolak, tampilkan alasan
    │
-   ├─ UI Automation (≤ 500 node, ≤ 16.000 char, budget ~120 ms)
+   ├─ UI Automation (≤ 500 node, ≤ 16.000 char, budget ~300 ms, wait cap ~900 ms per pass)
    │
    ├─ capture window (BitBlt → PrintWindow) ──► piksel di memori
    │
@@ -89,7 +89,8 @@ atau tanpa `.exe`. Daftar bisa ditambah di Pengaturan → Layar, dan tombol
 
 ### Penyamaran
 
-Berjalan sebelum teks disimpan atau dikirim:
+Berjalan sebelum teks disimpan atau dikirim (hanya teks; screenshot untuk aksi
+vision tidak disamarkan):
 
 - API key / token: pola `sk-…`, `oc_sk_…`, `ghp_…`, `xoxb-…`, JWT, bearer
 - Email
@@ -187,5 +188,5 @@ src-tauri/src/screen.rs            sesi, deny, prepare/execute aksi
 src/js/screen.js                   UI capsule
 ```
 
-Tes: `cargo test --workspace` (68 tes, termasuk penyamaran nomor kartu (Luhn), denylist,
-pemilihan OCR vs UIA, pratinjau, dan kontrak IPC).
+Tes: `cargo test --workspace` (76 tes, termasuk penyamaran nomor kartu (Luhn), denylist,
+pemilihan OCR vs UIA, pratinjau, paginasi riwayat, batas baris SSE, dan kontrak IPC).

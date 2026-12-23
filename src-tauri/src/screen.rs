@@ -1,6 +1,6 @@
 //! Context Capsule orchestration: capture, view state, actions.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -176,17 +176,43 @@ fn start(
     });
 }
 
+const MAX_PENDING_UIA_THREADS: usize = 4;
+static PENDING_UIA_THREADS: AtomicUsize = AtomicUsize::new(0);
+
+struct PendingUiaGuard;
+
+impl Drop for PendingUiaGuard {
+    fn drop(&mut self) {
+        PENDING_UIA_THREADS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 /// UI Automation COM calls can block indefinitely on some WinUI/UWP windows.
 /// Run the extraction on a disposable thread and fall back to OCR after a short
-/// wait so the capsule never hangs on a hostile accessibility tree.
+/// wait so the capsule never hangs on a hostile accessibility tree. Pending
+/// threads are capped: a hung COM call keeps its slot until the OS returns.
 fn extract_with_timeout(
     hwnd: isize,
     pid: u32,
     budget_ms: u64,
     wait_ms: u64,
 ) -> shortcut_context::uia::UiaResult {
+    if PENDING_UIA_THREADS
+        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
+            (active < MAX_PENDING_UIA_THREADS).then_some(active + 1)
+        })
+        .is_err()
+    {
+        tracing::warn!(
+            limit = MAX_PENDING_UIA_THREADS,
+            "too many pending UIA extractions; falling back to OCR"
+        );
+        return shortcut_context::uia::UiaResult::default();
+    }
+
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        let _guard = PendingUiaGuard;
         let result = shortcut_context::uia::extract(hwnd, pid, budget_ms);
         let _ = tx.send(result);
     });
@@ -323,6 +349,7 @@ pub fn execute(
     session_id: &str,
     action_id: &str,
     user_prompt: Option<String>,
+    target_lang: Option<String>,
     include_image: bool,
 ) -> Result<(), String> {
     let state = app.state::<AppState>();
@@ -358,8 +385,9 @@ pub fn execute(
         action_name: prompt.name,
         action_icon: prompt.icon,
         user_prompt,
+        target_lang,
         include_image: include_image || prompt.needs_vision,
-        app_label: format!("{} Â· {}", view.app_name, view.title),
+        app_label: format!("{} · {}", view.app_name, view.title),
     };
     windows::show_screen_result(app, payload);
     Ok(())
@@ -379,6 +407,7 @@ pub fn prepare_run(
     session_id: &str,
     action_id: &str,
     user_prompt: Option<String>,
+    target_lang: Option<String>,
     include_image: bool,
 ) -> Result<ScreenRunPlan, String> {
     let state = app.state::<AppState>();
@@ -418,7 +447,7 @@ pub fn prepare_run(
         content: String::new(),
         image_base64: None,
         image_mime_type: Some("image/jpeg".to_string()),
-        target_lang: None,
+        target_lang,
         user_prompt,
         provider: None,
         model: None,

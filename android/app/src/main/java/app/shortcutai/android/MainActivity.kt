@@ -2,8 +2,6 @@ package app.shortcutai.android
 
 import android.Manifest
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
@@ -52,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -70,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var projectionManager: MediaProjectionManager
     private var overlayGranted by mutableStateOf(false)
+    private var audioGranted by mutableStateOf(false)
     private var sharedText by mutableStateOf<String?>(null)
     private var sharedResult by mutableStateOf<String?>(null)
     private var updateStatus by mutableStateOf("")
@@ -85,8 +83,9 @@ class MainActivity : ComponentActivity() {
         }
 
     private val audioLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            requestProjection()
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            audioGranted = granted
+            toast(if (granted) "Izin mikrofon diberikan" else "Izin mikrofon ditolak")
         }
 
     private val notificationLauncher =
@@ -102,6 +101,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         projectionManager = getSystemService(MediaProjectionManager::class.java)
         overlayGranted = Settings.canDrawOverlays(this)
+        audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
         handleShare(intent)
 
         setContent {
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(Unit) { onDispose { historyStore.close() } }
                 AppScreen(
                     overlayGranted = overlayGranted,
+                    audioGranted = audioGranted,
                     sharedText = sharedText,
                     sharedResult = sharedResult,
                     updateStatus = updateStatus,
@@ -122,6 +124,7 @@ class MainActivity : ComponentActivity() {
                     onStopBubble = { stopBubble() },
                     onOpenOverlaySettings = { openOverlaySettings() },
                     onOpenBatterySettings = { openBatterySettings() },
+                    onRequestAudio = { audioLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                     onProcessShared = { processSharedText() },
                     onClearShared = {
                         sharedText = null
@@ -150,6 +153,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         overlayGranted = Settings.canDrawOverlays(this)
+        audioGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
     }
 
     private fun startBubbleFlow() {
@@ -171,12 +176,6 @@ class MainActivity : ComponentActivity() {
     private fun requestProjection() {
         if (!AppConfig.isConfigured(this)) {
             toast("Isi API key provider dulu")
-            return
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            audioLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
         projectionLauncher.launch(projectionManager.createScreenCaptureIntent())
@@ -223,6 +222,7 @@ class MainActivity : ComponentActivity() {
     private fun processSharedText() {
         val text = sharedText?.trim().orEmpty()
         if (text.isEmpty()) return
+        val safeText = Privacy.redact(text)
         sharedResult = "Memproses teks…"
         lifecycleScope.launch {
             try {
@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
                         listOf(
                             ChatMessage(
                                 "user",
-                                "Ringkas teks berikut dalam bahasa Indonesia. Berikan poin-poin penting.\n\n$text"
+                                "Ringkas teks berikut dalam bahasa Indonesia. Berikan poin-poin penting.\n\n$safeText"
                             )
                         )
                     )
@@ -281,14 +281,15 @@ class MainActivity : ComponentActivity() {
 private fun ShortcutTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFF8B7CFF),
-            onPrimary = Color.White,
-            surface = Color(0xFF15151F),
-            onSurface = Color(0xFFF0F0F8),
-            background = Color(0xFF0B0B12),
-            onBackground = Color(0xFFF0F0F8),
-            surfaceVariant = Color(0xFF20202C),
-            onSurfaceVariant = Color(0xFFB8BBD0)
+            primary = Palette.Accent,
+            onPrimary = Palette.Background,
+            surface = Palette.Elevated,
+            onSurface = Palette.Text,
+            background = Palette.Background,
+            onBackground = Palette.Text,
+            surfaceVariant = Palette.Raised,
+            onSurfaceVariant = Palette.TextSecondary,
+            outline = Palette.Border
         ),
         content = content
     )
@@ -297,6 +298,7 @@ private fun ShortcutTheme(content: @Composable () -> Unit) {
 @Composable
 private fun AppScreen(
     overlayGranted: Boolean,
+    audioGranted: Boolean,
     sharedText: String?,
     sharedResult: String?,
     updateStatus: String,
@@ -306,6 +308,7 @@ private fun AppScreen(
     onStopBubble: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onRequestAudio: () -> Unit,
     onProcessShared: () -> Unit,
     onClearShared: () -> Unit,
     onCheckUpdate: () -> Unit,
@@ -333,7 +336,7 @@ private fun AppScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0B0B12), Color(0xFF141427))
+                    listOf(Palette.Background, Palette.Elevated)
                 )
             )
     ) {
@@ -348,12 +351,12 @@ private fun AppScreen(
                 "Shortcut AI",
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = Palette.Text
             )
             Text(
                 "Android v${context.packageManager.getPackageInfo(context.packageName, 0).versionName} · bubble, vision, area capture, voice, updater",
                 fontSize = 13.sp,
-                color = Color(0xFF9CA3AF)
+                color = Palette.TextTertiary
             )
 
             if (!sharedText.isNullOrBlank()) {
@@ -367,9 +370,11 @@ private fun AppScreen(
 
             StatusCard(
                 overlayGranted = overlayGranted,
+                audioGranted = audioGranted,
                 updateStatus = updateStatus,
                 onOpenOverlaySettings = onOpenOverlaySettings,
                 onOpenBatterySettings = onOpenBatterySettings,
+                onRequestAudio = onRequestAudio,
                 onCheckUpdate = onCheckUpdate
             )
 
@@ -398,7 +403,7 @@ private fun AppScreen(
                     testStatus = "Menguji koneksi…"
                     scope.launch {
                         testStatus = try {
-                            val answer = withContext(Dispatchers.IO) { Api.test(context) }
+                            val answer = Api.test(provider, baseUrl, model, apiKey)
                             "Terhubung · ${answer.take(60)}"
                         } catch (error: Exception) {
                             error.message ?: "Koneksi gagal"
@@ -422,7 +427,7 @@ private fun AppScreen(
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D5EF8))
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent)
             ) {
                 Text("Mulai bubble", fontWeight = FontWeight.SemiBold)
             }
@@ -437,7 +442,7 @@ private fun AppScreen(
                 "Izin rekam layar diminta sekali setiap sesi. Tidak ada Accessibility Service. " +
                     "Bubble hanya membaca layar saat kamu menekan aksi.",
                 fontSize = 12.sp,
-                color = Color(0xFF9CA3AF)
+                color = Palette.TextTertiary
             )
 
             HistoryCard(
@@ -450,8 +455,8 @@ private fun AppScreen(
 
             Text(
                 "Build sideload pribadi · GPL-3.0-or-later · github.com/gnwancode/shortcut-ai",
-                fontSize = 11.sp,
-                color = Color(0xFF6B7280)
+                fontSize = 12.sp,
+                color = Palette.TextTertiary
             )
             Spacer(Modifier.height(12.dp))
         }
@@ -461,9 +466,11 @@ private fun AppScreen(
 @Composable
 private fun StatusCard(
     overlayGranted: Boolean,
+    audioGranted: Boolean,
     updateStatus: String,
     onOpenOverlaySettings: () -> Unit,
     onOpenBatterySettings: () -> Unit,
+    onRequestAudio: () -> Unit,
     onCheckUpdate: () -> Unit
 ) {
     SectionCard("Izin & pembaruan") {
@@ -474,12 +481,19 @@ private fun StatusCard(
             onAction = onOpenOverlaySettings
         )
         Spacer(Modifier.height(8.dp))
+        StatusRow(
+            label = "Mikrofon untuk input suara (opsional)",
+            ok = audioGranted,
+            action = if (!audioGranted) "Izinkan" else null,
+            onAction = onRequestAudio
+        )
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(
                 "Baterai: izinkan Shortcut AI berjalan di latar belakang agar bubble tidak dibunuh OEM.",
                 modifier = Modifier.weight(1f),
                 fontSize = 12.sp,
-                color = Color(0xFFB8BBD0)
+                color = Palette.TextSecondary
             )
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = onOpenBatterySettings) { Text("Atur") }
@@ -492,7 +506,7 @@ private fun StatusCard(
             Text(
                 updateStatus,
                 fontSize = 12.sp,
-                color = Color(0xFF9CA3AF),
+                color = Palette.TextTertiary,
                 modifier = Modifier.padding(top = 6.dp)
             )
         }
@@ -507,7 +521,7 @@ private fun SharedCard(
     onClear: () -> Unit
 ) {
     SectionCard("Dibagikan dari aplikasi lain") {
-        Text(text.take(400), fontSize = 13.sp, color = Color(0xFFE5E7EB))
+        Text(text.take(400), fontSize = 13.sp, color = Palette.Text)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onProcess, shape = RoundedCornerShape(12.dp)) {
@@ -519,7 +533,7 @@ private fun SharedCard(
         }
         if (!result.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text(result.orEmpty(), fontSize = 13.sp, color = Color(0xFFE5E7EB))
+            Text(result.orEmpty(), fontSize = 13.sp, color = Palette.Text)
         }
     }
 }
@@ -529,7 +543,7 @@ private fun StatusRow(label: String, ok: Boolean, action: String?, onAction: () 
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text(
             if (ok) "✓" else "•",
-            color = if (ok) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+            color = if (ok) Palette.Success else Palette.Accent,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.width(8.dp))
@@ -568,7 +582,7 @@ private fun SettingsCard(
                 FilterChip(
                     selected = provider == id,
                     onClick = { onProvider(id) },
-                    label = { Text(label, fontSize = 11.sp) }
+                    label = { Text(label, fontSize = 12.sp) }
                 )
             }
         }
@@ -589,19 +603,19 @@ private fun SettingsCard(
         FilterChip(
             selected = incognito,
             onClick = { onIncognito(!incognito) },
-            label = { Text("Incognito · jangan simpan riwayat", fontSize = 11.sp) }
+            label = { Text("Incognito · jangan simpan riwayat", fontSize = 12.sp) }
         )
         Text(
             "Kunci disimpan dengan Android Keystore (AES-GCM), bukan plaintext.",
-            fontSize = 11.sp,
-            color = Color(0xFF9CA3AF),
+            fontSize = 12.sp,
+            color = Palette.TextTertiary,
             modifier = Modifier.padding(top = 4.dp)
         )
         if (testStatus.isNotBlank()) {
             Text(
                 testStatus,
-                fontSize = 11.sp,
-                color = Color(0xFF9CA3AF),
+                fontSize = 12.sp,
+                color = Palette.TextTertiary,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
@@ -633,13 +647,13 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit) {
 
 @Composable
 private fun fieldColors() = TextFieldDefaults.colors(
-    focusedContainerColor = Color(0xFF1D1D29),
-    unfocusedContainerColor = Color(0xFF1D1D29),
-    focusedTextColor = Color.White,
-    unfocusedTextColor = Color.White,
-    focusedLabelColor = Color(0xFF8B7CFF),
-    unfocusedLabelColor = Color(0xFF9CA3AF),
-    cursorColor = Color(0xFF8B7CFF)
+    focusedContainerColor = Palette.Raised,
+    unfocusedContainerColor = Palette.Raised,
+    focusedTextColor = Palette.Text,
+    unfocusedTextColor = Palette.Text,
+    focusedLabelColor = Palette.Accent,
+    unfocusedLabelColor = Palette.TextTertiary,
+    cursorColor = Palette.Accent
 )
 
 @Composable
@@ -650,7 +664,6 @@ private fun HistoryCard(
     onFavorite: (Long, Boolean) -> Unit,
     onClear: () -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     SectionCard("Riwayat") {
         OutlinedTextField(
             value = query,
@@ -665,7 +678,7 @@ private fun HistoryCard(
             Text(
                 if (query.isBlank()) "Belum ada riwayat." else "Tidak ada hasil.",
                 fontSize = 13.sp,
-                color = Color(0xFF9CA3AF)
+                color = Palette.TextTertiary
             )
         } else {
             val formatter = SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID"))
@@ -676,13 +689,13 @@ private fun HistoryCard(
                             "${entry.action} · ${formatter.format(Date(entry.createdAt))}",
                             modifier = Modifier.weight(1f),
                             fontSize = 12.sp,
-                            color = Color(0xFF8B7CFF),
+                            color = Palette.Accent,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             if (entry.favorite) "★" else "☆",
                             fontSize = 20.sp,
-                            color = Color(0xFFFBBF24),
+                            color = Palette.Accent,
                             modifier = Modifier.clickable {
                                 onFavorite(entry.id, !entry.favorite)
                             }
@@ -691,7 +704,7 @@ private fun HistoryCard(
                     Text(
                         plainText(entry.output).replace('\n', ' ').take(180),
                         fontSize = 13.sp,
-                        color = Color(0xFFE5E7EB)
+                        color = Palette.Text
                     )
                 }
             }
@@ -729,21 +742,20 @@ private fun plainText(value: String): String = value
     .replace(Regex("`([^`]+)`"), "$1")
     .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
     .replace(Regex("(?m)^#{1,6}\\s+"), "")
-    .replace(Regex("(?m)^\\?\\s+"), "• ")
 
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xF215151F))
+        colors = CardDefaults.cardColors(containerColor = Palette.Elevated)
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF8B7CFF)
+                color = Palette.Accent
             )
             Spacer(Modifier.height(10.dp))
             content()

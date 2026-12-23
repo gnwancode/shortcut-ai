@@ -423,8 +423,10 @@ pub fn get_screen_actions(app: AppHandle) -> Vec<ScreenActionView> {
 }
 
 #[tauri::command]
-pub fn copy_screen_text(app: AppHandle) -> Result<usize, String> {
-    screen::copy_text(&app)
+pub async fn copy_screen_text(app: AppHandle) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || screen::copy_text(&app))
+        .await
+        .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -447,9 +449,17 @@ pub async fn execute_screen_action(
     session_id: String,
     action_id: String,
     user_prompt: Option<String>,
+    target_lang: Option<String>,
     include_image: bool,
 ) -> Result<(), String> {
-    screen::execute(&app, &session_id, &action_id, user_prompt, include_image)
+    screen::execute(
+        &app,
+        &session_id,
+        &action_id,
+        user_prompt,
+        target_lang,
+        include_image,
+    )
 }
 
 #[tauri::command]
@@ -460,6 +470,7 @@ pub async fn run_screen_action(
     session_id: String,
     action_id: String,
     user_prompt: Option<String>,
+    target_lang: Option<String>,
     include_image: bool,
     request_id: String,
     stream: bool,
@@ -467,7 +478,14 @@ pub async fn run_screen_action(
 ) -> Result<RunOutcome, String> {
     let core = state.core.clone();
     let cancellations = state.cancellations.clone();
-    let plan = screen::prepare_run(&app, &session_id, &action_id, user_prompt, include_image)?;
+    let plan = screen::prepare_run(
+        &app,
+        &session_id,
+        &action_id,
+        user_prompt,
+        target_lang,
+        include_image,
+    )?;
     let mut request = plan.request;
 
     if plan.include_image {
@@ -506,6 +524,7 @@ pub async fn run_screen_follow_up(
     session_id: String,
     action_id: String,
     original_user_prompt: Option<String>,
+    target_lang: Option<String>,
     initial_answer: String,
     turns: Vec<FollowUpTurn>,
     user_prompt: String,
@@ -515,7 +534,14 @@ pub async fn run_screen_follow_up(
     stream: bool,
     on_event: Channel<StreamEvent>,
 ) -> Result<RunOutcome, String> {
-    let mut plan = screen::prepare_run(&app, &session_id, &action_id, original_user_prompt, false)?;
+    let mut plan = screen::prepare_run(
+        &app,
+        &session_id,
+        &action_id,
+        original_user_prompt,
+        target_lang,
+        false,
+    )?;
     plan.request.provider = provider;
     plan.request.model = model;
     let core = state.core.clone();
@@ -556,10 +582,14 @@ pub fn cancel_action(state: State<'_, AppState>, request_id: String) {
 // --- Clipboard / shell ------------------------------------------------------
 
 #[tauri::command]
-pub fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
-    app.clipboard()
-        .write_text(text)
-        .map_err(|err| err.to_string())
+pub async fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.clipboard()
+            .write_text(text)
+            .map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -673,52 +703,79 @@ pub fn clear_screen_thumbs(state: State<'_, AppState>) -> Result<usize, String> 
 // --- History ----------------------------------------------------------------
 
 #[tauri::command]
-pub fn get_history(
+pub async fn get_history(
     state: State<'_, AppState>,
     limit: Option<usize>,
     offset: Option<usize>,
 ) -> Result<Vec<HistoryItem>, String> {
+    let core = state.core.clone();
     let limit = limit.unwrap_or(50).clamp(1, 200);
-    state
-        .core
-        .history_list(limit, offset.unwrap_or(0))
-        .map_err(|err| err.to_string())
+    let offset = offset.unwrap_or(0);
+    tauri::async_runtime::spawn_blocking(move || {
+        core.history_list(limit, offset)
+            .map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn search_history(
+pub async fn search_history(
     state: State<'_, AppState>,
     q: String,
     limit: Option<usize>,
+    offset: Option<usize>,
 ) -> Result<Vec<HistoryItem>, String> {
-    state
-        .core
-        .history_search(&q, limit.unwrap_or(50).clamp(1, 200))
-        .map_err(|err| err.to_string())
+    let core = state.core.clone();
+    let limit = limit.unwrap_or(50).clamp(1, 200);
+    let offset = offset.unwrap_or(0);
+    tauri::async_runtime::spawn_blocking(move || {
+        core.history_search(&q, limit, offset)
+            .map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn get_history_item(
+pub async fn get_history_item(
     state: State<'_, AppState>,
     id: i64,
 ) -> Result<Option<HistoryDetail>, String> {
-    state.core.history_get(id).map_err(|err| err.to_string())
+    let core = state.core.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        core.history_get(id).map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn delete_history_item(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
-    state.core.history_delete(id).map_err(|err| err.to_string())
+pub async fn delete_history_item(state: State<'_, AppState>, id: i64) -> Result<bool, String> {
+    let core = state.core.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        core.history_delete(id).map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn clear_history(state: State<'_, AppState>) -> Result<usize, String> {
-    state.core.history_clear().map_err(|err| err.to_string())
+pub async fn clear_history(state: State<'_, AppState>) -> Result<usize, String> {
+    let core = state.core.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        core.history_clear().map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn export_history(state: State<'_, AppState>, ids: Vec<i64>) -> Result<String, String> {
-    state
-        .core
-        .export_markdown(&ids)
-        .map_err(|err| err.to_string())
+pub async fn export_history(state: State<'_, AppState>, ids: Vec<i64>) -> Result<String, String> {
+    let core = state.core.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        core.export_markdown(&ids).map_err(|err| err.to_string())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }

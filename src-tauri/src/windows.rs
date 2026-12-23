@@ -113,15 +113,31 @@ pub fn show_popup(app: &AppHandle) {
         .target_window
         .store(platform::foreground_window(), Ordering::SeqCst);
 
-    let payload = clipboard::capture(app);
+    // Reading and encoding clipboard images can take hundreds of ms; keep it
+    // off the main thread so the popup appears immediately. Clear the previous
+    // payload and track a generation so an older capture cannot overwrite it.
+    let generation = state.clipboard_generation.fetch_add(1, Ordering::SeqCst) + 1;
     if let Ok(mut slot) = state.clipboard_payload.lock() {
-        *slot = Some(payload.clone());
+        *slot = None;
     }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let payload = clipboard::capture(&handle);
+        let state = handle.state::<AppState>();
+        if state.clipboard_generation.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        if let Ok(mut slot) = state.clipboard_payload.lock() {
+            *slot = Some(payload.clone());
+        }
+        if let Some(window) = handle.get_webview_window(POPUP) {
+            let _ = window.emit("clipboard-data", payload);
+        }
+    });
 
     position_near_cursor(&window, 12);
     let _ = window.show();
     let _ = window.set_focus();
-    let _ = window.emit("clipboard-data", payload);
 }
 
 pub fn hide_popup(app: &AppHandle) {

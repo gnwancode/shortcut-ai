@@ -20,12 +20,13 @@ data class UpdateInfo(
     val version: String,
     val apkName: String,
     val apkUrl: String,
-    val checksumUrl: String?,
+    val checksumUrl: String,
     val notes: String
 )
 
 object Updater {
     private const val REPO = "gnwancode/shortcut-ai"
+    private const val MAX_APK_BYTES = 200L * 1024 * 1024
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
@@ -67,36 +68,39 @@ object Updater {
     ): File = withContext(Dispatchers.IO) {
         val directory = File(context.cacheDir, "updates").apply { mkdirs() }
         val target = File(directory, update.apkName)
-        val request = Request.Builder().url(update.apkUrl).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Unduhan HTTP ${response.code}")
-            val body = response.body ?: error("Unduhan kosong")
-            val total = body.contentLength()
-            var written = 0L
-            body.byteStream().use { input ->
-                FileOutputStream(target).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var read: Int
-                    while (input.read(buffer).also { read = it } > 0) {
-                        output.write(buffer, 0, read)
-                        written += read
-                        if (total > 0) onProgress(((written * 100) / total).toInt())
+        try {
+            val request = Request.Builder().url(update.apkUrl).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Unduhan HTTP ${response.code}")
+                val body = response.body ?: error("Unduhan kosong")
+                val total = body.contentLength()
+                if (total > MAX_APK_BYTES) error("Ukuran APK tidak wajar")
+                var written = 0L
+                body.byteStream().use { input ->
+                    FileOutputStream(target).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } > 0) {
+                            written += read
+                            if (written > MAX_APK_BYTES) error("Unduhan melebihi batas ukuran")
+                            output.write(buffer, 0, read)
+                            if (total > 0) onProgress(((written * 100) / total).toInt())
+                        }
                     }
                 }
             }
-        }
-        update.checksumUrl?.let { url ->
-            val expected = fetchChecksum(url, update.apkName)
-            if (expected != null) {
-                val actual = sha256(target)
-                if (!actual.equals(expected, ignoreCase = true)) {
-                    target.delete()
-                    error("Checksum APK tidak cocok")
-                }
+            val expected = fetchChecksum(update.checksumUrl, update.apkName)
+                ?: error("Checksum APK tidak ditemukan")
+            val actual = sha256(target)
+            if (!actual.equals(expected, ignoreCase = true)) {
+                error("Checksum APK tidak cocok")
             }
+            onProgress(100)
+            target
+        } catch (error: Exception) {
+            target.delete()
+            throw error
         }
-        onProgress(100)
-        target
     }
 
     fun launchInstaller(context: Context, file: File) {
@@ -123,10 +127,15 @@ object Updater {
     private fun fetchChecksum(url: String, apkName: String): String? {
         val request = Request.Builder().url(url).build()
         return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("Checksum HTTP ${response.code}")
             response.body?.string()?.lineSequence()
-                ?.firstOrNull { it.endsWith("  $apkName") }
-                ?.substringBefore("  ")
+                ?.map { it.trim() }
+                ?.firstOrNull { it.endsWith("  $apkName") || it.endsWith(" *$apkName") }
+                ?.substringBefore(' ')
                 ?.trim()
+                ?.takeIf { value ->
+                    value.length == 64 && value.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' }
+                }
         }
     }
 

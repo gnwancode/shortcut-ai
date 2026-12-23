@@ -1,9 +1,3 @@
-# Dependencies
-node_modules/
-backend/venv/
-__pycache__/
-*.pyc
-
 # Rust
 target/
 src-tauri/gen/
@@ -36,10 +30,6 @@ Thumbs.db
 dist/
 build/
 out/
-electron/dist/
-electron/out/
-backend/.venv/
-.venv/
 
 # Logs
 *.log
@@ -52,10 +42,8 @@ android/local.properties
 android/release.jks
 android/*.jks
 
-# Graph analysis
+# Local analysis artifacts
 graphify-out/
-
-# Playwright MCP artifacts
 .playwright-mcp/
 
 # Context probe output

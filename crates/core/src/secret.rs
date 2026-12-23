@@ -100,6 +100,38 @@ pub fn read_legacy_fernet(paths: &AppPaths, provider: &str) -> Option<String> {
     String::from_utf8(plaintext).ok()
 }
 
+/// Move any remaining Fernet keys from `keys.json` into the OS credential
+/// store, then delete the legacy files. Existing installs keep their keys, and
+/// the plaintext key material is no longer left behind in the data folder.
+pub fn cleanup_legacy_files(paths: &AppPaths) {
+    let keys_path = paths.legacy_keys();
+    let Ok(raw) = fs::read_to_string(&keys_path) else {
+        return;
+    };
+    let Ok(map) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&raw) else {
+        return;
+    };
+    if map.is_empty() {
+        return;
+    }
+    for provider in map.keys() {
+        if read(provider).is_none() {
+            if let Some(value) = read_legacy_fernet(paths, provider) {
+                if !value.trim().is_empty() {
+                    let _ = write(provider, &value);
+                }
+            }
+        }
+    }
+    if map.keys().any(|provider| read(provider).is_none()) {
+        tracing::warn!("legacy fernet store still has unmigrated provider keys");
+        return;
+    }
+    let _ = fs::remove_file(&keys_path);
+    let _ = fs::remove_file(paths.legacy_encryption_key());
+    tracing::info!("legacy fernet credential files removed after migration");
+}
+
 /// Encrypt a small payload with DPAPI (per-user, per-machine).
 #[cfg(windows)]
 pub fn protect(data: &[u8]) -> Option<Vec<u8>> {

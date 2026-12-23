@@ -55,7 +55,9 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle -p android assembleRelease --no-daemon
+        run: |
+          chmod +x android/gradlew
+          ./android/gradlew -p android assembleRelease --no-daemon
 
       - name: Collect APK and checksum
         run: |
@@ -86,7 +88,7 @@ jobs:
             - ML Kit OCR, no Accessibility Service
             - API key encrypted with Android Keystore
             - History search/favorites/export, incognito, redaction
-            - Signed in-app APK updater via GitHub Releases
+            - Checksum-verified in-app APK updater (APK signature enforced by Android)
             - OpenAI-compatible (OpenCode Go default), Anthropic, Gemini
 
             Install with `adb install -r shortcut-ai-android-${{ env.VERSION }}.apk` or open the

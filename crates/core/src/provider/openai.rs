@@ -133,7 +133,7 @@ pub async fn stream(
         };
         let chunk = chunk?;
 
-        for line in lines.push(&chunk) {
+        for line in lines.push(&chunk)? {
             let Some(data) = sse_data(&line) else {
                 continue;
             };

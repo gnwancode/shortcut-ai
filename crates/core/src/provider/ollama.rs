@@ -118,7 +118,7 @@ pub async fn stream(
         };
         let chunk = chunk?;
 
-        for line in lines.push(&chunk) {
+        for line in lines.push(&chunk)? {
             let line = line.trim();
             if line.is_empty() {
                 continue;

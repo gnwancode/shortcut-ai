@@ -153,6 +153,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // --- Start Streaming ---
 function startStreaming(actionData) {
+  // Never let a previous stream/follow-up keep appending into the new answer.
+  if (followUpController) {
+    try { followUpController.abort(); } catch (_) {}
+    followUpController = null;
+  }
+  if (streamController) {
+    try { streamController.abort(); } catch (_) {}
+    streamController = null;
+  }
   lastActionData = actionData;
   const resultContent = document.getElementById('resultContent');
   const resultFooter = document.getElementById('resultFooter');
@@ -486,10 +495,12 @@ function renderMarkdown(text, isStreaming) {
   html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>');
 
   // Images first (otherwise the link rule would consume `![..](..)`).
+  // CSP only permits local/data images, so remote markdown images become links
+  // instead of broken image tags.
   html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (match, alt, url) => {
     const safe = sanitizeUrl(url);
     if (!safe || !/^https?:/i.test(safe)) return alt;
-    return `<img src="${quoteAttr(safe)}" alt="${quoteAttr(alt)}" style="max-width:100%;border-radius:6px;">`;
+    return `<a href="#" data-href="${quoteAttr(safe)}" rel="noopener">🖼️ ${alt || 'Gambar'}</a>`;
   });
 
   // Links

@@ -14,6 +14,15 @@ const PROVIDER_LABELS = {
   opencode: 'OpenCode Go',
 };
 
+const API_PROVIDERS = ['openai', 'gemini', 'anthropic', 'openrouter', 'opencode'];
+const PROVIDER_DEFAULTS = {
+  openai: 'gpt-4o-mini',
+  gemini: 'gemini-2.5-flash',
+  anthropic: 'claude-haiku-5-5',
+  openrouter: 'meta-llama/llama-3.3-70b-instruct',
+  opencode: 'claude-haiku-5-5',
+};
+
 const ACTION_META = {
   translate: { icon: '\u{1F310}', name: 'Terjemahkan' },
   explain: { icon: '\u{1F4D6}', name: 'Jelaskan' },
@@ -108,6 +117,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         item.click();
       }
     });
+  });
+
+  // Provider actions (CSP-safe listeners, no inline handlers)
+  document.getElementById('testProviders')?.addEventListener('click', () => testProviders());
+  document.querySelectorAll('.use-btn[data-provider]').forEach(btn => {
+    btn.addEventListener('click', () => saveAndUseProvider(btn.dataset.provider));
+  });
+  document.querySelectorAll('.clear-key-btn[data-provider]').forEach(btn => {
+    btn.addEventListener('click', () => clearProviderKey(btn.dataset.provider));
   });
 
   // Load settings with retry (backend might not be ready yet)
@@ -293,50 +311,16 @@ async function loadSettings() {
       }
     }
 
-    if (currentSettings.openai) {
-      if (currentSettings.openai.api_key) {
-        document.getElementById('openai-key').value = currentSettings.openai.api_key;
-      }
-      if (currentSettings.openai.default_model) {
-        document.getElementById('openai-model').value = currentSettings.openai.default_model;
-      }
-    }
-
-    if (currentSettings.gemini) {
-      if (currentSettings.gemini.api_key) {
-        document.getElementById('gemini-key').value = currentSettings.gemini.api_key;
-      }
-      if (currentSettings.gemini.default_model) {
-        document.getElementById('gemini-model').value = currentSettings.gemini.default_model;
-      }
-    }
-
-    if (currentSettings.anthropic) {
-      if (currentSettings.anthropic.api_key) {
-        document.getElementById('anthropic-key').value = currentSettings.anthropic.api_key;
-      }
-      if (currentSettings.anthropic.default_model) {
-        document.getElementById('anthropic-model').value = currentSettings.anthropic.default_model;
-      }
-    }
-
-    if (currentSettings.openrouter) {
-      if (currentSettings.openrouter.api_key) {
-        document.getElementById('openrouter-key').value = currentSettings.openrouter.api_key;
-      }
-      if (currentSettings.openrouter.default_model) {
-        document.getElementById('openrouter-model').value = currentSettings.openrouter.default_model;
-      }
-    }
-
-    if (currentSettings.opencode) {
-      if (currentSettings.opencode.api_key) {
-        document.getElementById('opencode-key').value = currentSettings.opencode.api_key;
-      }
-      if (currentSettings.opencode.default_model) {
-        document.getElementById('opencode-model').value = currentSettings.opencode.default_model;
-      }
-    }
+    API_PROVIDERS.forEach(name => {
+      const config = currentSettings[name];
+      if (!config) return;
+      const keyInput = document.getElementById(`${name}-key`);
+      if (keyInput) keyInput.value = config.api_key || '';
+      const modelInput = document.getElementById(`${name}-model`);
+      if (modelInput && config.default_model) modelInput.value = config.default_model;
+      const clearBtn = document.querySelector(`.clear-key-btn[data-provider="${name}"]`);
+      if (clearBtn) clearBtn.disabled = !config.api_key;
+    });
 
     // Highlight active provider
     updateActiveProviderUI(currentSettings.active_provider || 'ollama');
@@ -357,17 +341,6 @@ function updateActiveProviderUI(providerName) {
   }
 }
 
-// --- Set Active Provider ---
-async function setActiveProvider(providerName) {
-  try {
-    await updateSettings({ active_provider: providerName });
-    updateActiveProviderUI(providerName);
-    showToast(`Provider aktif: ${providerName}`);
-  } catch (err) {
-    showToast('Gagal mengubah provider', 'error');
-  }
-}
-
 // --- Save & Use Provider ---
 async function saveAndUseProvider(providerName) {
   try {
@@ -377,66 +350,18 @@ async function saveAndUseProvider(providerName) {
       const url = document.getElementById('ollama-url').value.trim() || 'http://localhost:11434';
       const model = document.getElementById('ollama-model').value || 'llama3.2';
       updates.ollama = { base_url: url, default_model: model, enabled: true };
-    } else if (providerName === 'openai') {
-      const key = document.getElementById('openai-key').value.trim();
-      const model = document.getElementById('openai-model').value;
+    } else if (API_PROVIDERS.includes(providerName)) {
+      const key = document.getElementById(`${providerName}-key`)?.value.trim() || '';
+      const model = document.getElementById(`${providerName}-model`)?.value.trim() || PROVIDER_DEFAULTS[providerName];
       if (!key) {
         showToast('Masukkan kunci API yang valid', 'error');
         return;
       }
-      if (isKeyMasked(key, currentSettings.openai?.api_key)) {
-        updates.openai = { default_model: model, enabled: true };
-      } else {
-        updates.openai = { api_key: key, default_model: model, enabled: true };
-      }
-    } else if (providerName === 'gemini') {
-      const key = document.getElementById('gemini-key').value.trim();
-      const model = document.getElementById('gemini-model').value;
-      if (!key) {
-        showToast('Masukkan kunci API yang valid', 'error');
-        return;
-      }
-      if (isKeyMasked(key, currentSettings.gemini?.api_key)) {
-        updates.gemini = { default_model: model, enabled: true };
-      } else {
-        updates.gemini = { api_key: key, default_model: model, enabled: true };
-      }
-    } else if (providerName === 'anthropic') {
-      const key = document.getElementById('anthropic-key').value.trim();
-      const model = document.getElementById('anthropic-model').value;
-      if (!key) {
-        showToast('Masukkan kunci API yang valid', 'error');
-        return;
-      }
-      if (isKeyMasked(key, currentSettings.anthropic?.api_key)) {
-        updates.anthropic = { default_model: model, enabled: true };
-      } else {
-        updates.anthropic = { api_key: key, default_model: model, enabled: true };
-      }
-    } else if (providerName === 'openrouter') {
-      const key = document.getElementById('openrouter-key').value.trim();
-      const model = document.getElementById('openrouter-model').value.trim();
-      if (!key) {
-        showToast('Masukkan kunci API yang valid', 'error');
-        return;
-      }
-      if (isKeyMasked(key, currentSettings.openrouter?.api_key)) {
-        updates.openrouter = { default_model: model, enabled: true };
-      } else {
-        updates.openrouter = { api_key: key, default_model: model, enabled: true };
-      }
-    } else if (providerName === 'opencode') {
-      const key = document.getElementById('opencode-key').value.trim();
-      const model = document.getElementById('opencode-model').value.trim() || 'claude-haiku-5-5';
-      if (!key) {
-        showToast('Masukkan kunci API yang valid', 'error');
-        return;
-      }
-      if (isKeyMasked(key, currentSettings.opencode?.api_key)) {
-        updates.opencode = { default_model: model, enabled: true };
-      } else {
-        updates.opencode = { api_key: key, default_model: model, enabled: true };
-      }
+      updates[providerName] = isKeyMasked(key, currentSettings[providerName]?.api_key)
+        ? { default_model: model, enabled: true }
+        : { api_key: key, default_model: model, enabled: true };
+    } else {
+      return;
     }
 
     updates.active_provider = providerName;
@@ -449,6 +374,20 @@ async function saveAndUseProvider(providerName) {
     checkProviderStatus(true);
   } catch (err) {
     showToast('Gagal menyimpan: ' + err.message, 'error');
+  }
+}
+
+async function clearProviderKey(providerName) {
+  if (!API_PROVIDERS.includes(providerName)) return;
+  const label = PROVIDER_LABELS[providerName] || providerName;
+  if (!confirm(`Hapus kunci API ${label} yang tersimpan di Windows Credential Manager?`)) return;
+  try {
+    await updateSettings({ [providerName]: { api_key: null } });
+    showToast(`Kunci ${label} dihapus`);
+    await loadSettings();
+    checkProviderStatus(true);
+  } catch (err) {
+    showToast(err.message || 'Gagal menghapus kunci', 'error');
   }
 }
 
@@ -486,17 +425,17 @@ async function checkProviderStatus(force = false) {
         if (p.name === 'ollama' && p.models.length > 0) {
           const select = document.getElementById('ollama-model');
           const prev = select.value;
-          select.innerHTML = p.models.map(m =>
-            `<option value="${m}">${m}</option>`
-          ).join('');
+          select.replaceChildren(...p.models.map(m => new Option(m, m)));
           if (p.models.includes(prev)) select.value = prev;
         }
         if (p.name === 'opencode' && p.models.length > 0) {
           const list = document.getElementById('opencode-models');
           if (list) {
-            list.innerHTML = p.models
-              .map(m => `<option value="${m}"></option>`)
-              .join('');
+            list.replaceChildren(...p.models.map(m => {
+              const option = document.createElement('option');
+              option.value = m;
+              return option;
+            }));
           }
         }
       } else {
@@ -558,6 +497,8 @@ function openPromptModal(mode, prompt) {
   document.getElementById('pmCtCode').checked = cts.has('code');
   document.getElementById('pmCtImage').checked = cts.has('image');
   document.getElementById('pmCtScreen').checked = cts.has('screen');
+  const needsVision = document.getElementById('pmNeedsVision');
+  if (needsVision) needsVision.checked = !!(prompt && prompt.needs_vision);
   document.getElementById('pmTemplateWarn').style.display = 'none';
   document.getElementById('promptModalOverlay').style.display = 'flex';
   document.getElementById('pmName').focus();
@@ -577,9 +518,20 @@ async function submitPromptModal() {
   const warnEl = document.getElementById('pmTemplateWarn');
 
   if (!name) { showToast('Nama wajib diisi', 'error'); return; }
-  if (!template || !template.includes('{content}')) {
-    warnEl.style.display = 'block';
-    showToast('Template harus mengandung {content}', 'error');
+
+  const content_types = [];
+  if (document.getElementById('pmCtText').checked) content_types.push('text');
+  if (document.getElementById('pmCtCode').checked) content_types.push('code');
+  if (document.getElementById('pmCtImage').checked) content_types.push('image');
+  if (document.getElementById('pmCtScreen').checked) content_types.push('screen');
+  if (content_types.length === 0) { showToast('Pilih minimal satu tipe konten', 'error'); return; }
+
+  // Image-only actions (OCR / describe image) do not interpolate {content};
+  // every action that consumes text/code/screen content must keep the slot.
+  const needsContentSlot = content_types.some(t => t !== 'image');
+  if (!template || (needsContentSlot && !template.includes('{content}'))) {
+    warnEl.style.display = needsContentSlot ? 'block' : 'none';
+    showToast(needsContentSlot ? 'Template harus mengandung {content}' : 'Template wajib diisi', 'error');
     return;
   }
   warnEl.style.display = 'none';
@@ -591,14 +543,8 @@ async function submitPromptModal() {
     return;
   }
 
-  const content_types = [];
-  if (document.getElementById('pmCtText').checked) content_types.push('text');
-  if (document.getElementById('pmCtCode').checked) content_types.push('code');
-  if (document.getElementById('pmCtImage').checked) content_types.push('image');
-  if (document.getElementById('pmCtScreen').checked) content_types.push('screen');
-  if (content_types.length === 0) { showToast('Pilih minimal satu tipe konten', 'error'); return; }
-
-  const payload = { id, name, icon, prompt_template: template, description, content_types };
+  const needs_vision = !!document.getElementById('pmNeedsVision')?.checked;
+  const payload = { id, name, icon, prompt_template: template, description, content_types, needs_vision };
   const saveBtn = document.getElementById('pmSave');
   saveBtn.disabled = true;
   saveBtn.textContent = 'Menyimpan…';
@@ -651,7 +597,6 @@ function renderPrompts(prompts) {
   }
 
   prompts.forEach(prompt => {
-    const isDefault = ['translate','explain','summarize','fix_writing','explain_code','review_code','describe_image','ocr','ask_ai'].includes(prompt.id);
     const item = document.createElement('div');
     item.className = 'prompt-item';
     item.innerHTML = `
@@ -664,6 +609,7 @@ function renderPrompts(prompts) {
         ${prompt.content_types.map(t =>
           `<span class="prompt-type-tag">${escapeHtml(t)}</span>`
         ).join('')}
+        ${prompt.needs_vision ? '<span class="prompt-type-tag">vision</span>' : ''}
       </div>
       <div class="prompt-item-actions">
         <button class="btn btn-ghost btn-sm" data-act="edit" data-id="${escapeHtml(prompt.id)}" title="Edit">Edit</button>
@@ -699,10 +645,15 @@ function bindPromptModalOnce() {
     if (e.target.id === 'promptModalOverlay') closePromptModal();
   });
   document.getElementById('pmSave')?.addEventListener('click', submitPromptModal);
-  // live hide warning when user fixes template
-  document.getElementById('pmTemplate')?.addEventListener('input', () => {
-    const v = document.getElementById('pmTemplate').value;
-    document.getElementById('pmTemplateWarn').style.display = v.includes('{content}') ? 'none' : 'block';
+  const syncTemplateWarn = () => {
+    const value = document.getElementById('pmTemplate')?.value || '';
+    const needsSlot = ['pmCtText', 'pmCtCode', 'pmCtScreen'].some(id => document.getElementById(id)?.checked);
+    const warn = document.getElementById('pmTemplateWarn');
+    if (warn) warn.style.display = needsSlot && value.length > 0 && !value.includes('{content}') ? 'block' : 'none';
+  };
+  document.getElementById('pmTemplate')?.addEventListener('input', syncTemplateWarn);
+  ['pmCtText', 'pmCtCode', 'pmCtScreen'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', syncTemplateWarn);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && document.getElementById('promptModalOverlay')?.style.display !== 'none') {
@@ -802,7 +753,8 @@ async function loadHistory(reset = true) {
     historyOffset = 0;
     historyItemsCache = [];
     historyHasMore = true;
-    historyList.innerHTML = '<div class="history-loading">Loading history...</div>';
+    historySelected.clear();
+    historyList.innerHTML = '<div class="history-loading">Memuat riwayat…</div>';
     if (loadMoreBtn) loadMoreBtn.style.display = 'none';
     const sa = document.getElementById('historySelectAll');
     if (sa) sa.checked = false;
@@ -814,18 +766,18 @@ async function loadHistory(reset = true) {
   try {
     let items;
     if (historyQuery) {
-      const r = await searchHistory(historyQuery, HISTORY_LIMIT);
+      const r = await searchHistory(historyQuery, HISTORY_LIMIT, historyOffset);
       items = r.items || [];
-      // search does not support offset yet — when searching, hide Load more if < limit
-      historyHasMore = items.length === HISTORY_LIMIT;
     } else {
       const r = await getHistory(HISTORY_LIMIT, historyOffset);
       items = r.items || [];
-      historyHasMore = items.length === HISTORY_LIMIT;
     }
+    historyHasMore = items.length === HISTORY_LIMIT;
 
     if (reset && items.length === 0) {
-      const msg = historyQuery ? `Tidak ada hasil untuk "${escapeHtml(historyQuery)}".` : 'No interactions yet. Use the hotkey to trigger AI actions.';
+      const msg = historyQuery
+        ? `Tidak ada hasil untuk "${escapeHtml(historyQuery)}".`
+        : 'Belum ada interaksi. Gunakan pintasan untuk memulai aksi AI.';
       historyList.innerHTML = `<div class="history-empty">${msg}</div>`;
       if (loadMoreBtn) loadMoreBtn.style.display = 'none';
       historyItemsCache = [];
@@ -858,7 +810,7 @@ async function loadHistory(reset = true) {
           <div class="history-item-preview">${escapeHtml(preview)}</div>
           <div class="history-item-meta">
             <span>${escapeHtml(date)}</span>
-            <span class="badge" style="background:var(--bg-tertiary);color:var(--text-tertiary);font-size:9px;">${escapeHtml(item.provider || 'unknown')}</span>
+            <span class="badge" style="background:var(--bg-tertiary);color:var(--text-tertiary);font-size:11px;">${escapeHtml(item.provider || 'unknown')}</span>
           </div>
         </div>
         <div class="history-item-actions">
@@ -944,20 +896,35 @@ async function viewHistoryItem(id) {
   try {
     const item = await getHistoryItem(id);
     const meta = ACTION_META[item.action_id] || { icon: '\u26A1', name: item.action_id };
+    const metaTags = [];
+    if (item.source === 'screen') {
+      if (item.app) metaTags.push(`<span>Aplikasi: ${escapeHtml(item.app)}</span>`);
+      if (item.title) metaTags.push(`<span>Jendela: ${escapeHtml(item.title)}</span>`);
+      if (item.url) metaTags.push(`<span>URL: ${escapeHtml(item.url)}</span>`);
+    }
+    const metaHtml = metaTags.length ? `<div class="history-modal-meta">${metaTags.join('')}</div>` : '';
+    const thumbHtml = item.thumb
+      ? `<img class="history-modal-thumb" alt="Pratinjau layar" src="data:image/jpeg;base64,${escapeHtml(item.thumb)}">`
+      : '';
 
     const modal = document.createElement('div');
     modal.className = 'history-modal-overlay';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Detail riwayat');
     const mdHtml = simpleMarkdownToHtml(item.response || '');
     modal.innerHTML = `
       <div class="history-modal">
         <div class="history-modal-header">
           <span>${meta.icon} ${escapeHtml(meta.name)}</span>
-          <span class="badge" style="background:var(--bg-tertiary);color:var(--text-tertiary);font-size:10px;">${escapeHtml(item.provider || 'unknown')} · ${escapeHtml(item.model || '')}</span>
-          <button class="btn-icon history-modal-close">\u2715</button>
+          <span class="badge" style="background:var(--bg-tertiary);color:var(--text-tertiary);font-size:11px;">${escapeHtml(item.provider || 'unknown')} · ${escapeHtml(item.model || '')}</span>
+          <button class="btn-icon history-modal-close" aria-label="Tutup">\u2715</button>
         </div>
         <div class="history-modal-preview">
           <strong>Input:</strong> ${escapeHtml(item.content || item.content_preview || '')}
-          <div style="margin-top:6px;font-size:10px;color:var(--text-disabled);">${escapeHtml(item.created_at || '')}</div>
+          ${metaHtml}
+          ${thumbHtml}
+          <div style="margin-top:6px;font-size:11px;color:var(--text-disabled);">${escapeHtml(item.created_at || '')}</div>
         </div>
         <div class="history-modal-content">${mdHtml || '<em style="color:var(--text-tertiary)">(kosong)</em>'}</div>
         <div style="display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--border-subtle);justify-content:flex-end;flex-wrap:wrap;">
@@ -969,6 +936,7 @@ async function viewHistoryItem(id) {
     `;
 
     document.body.appendChild(modal);
+    modal.querySelector('.history-modal-close')?.focus();
 
     if (item.action_id === 'follow_up') {
       modal.querySelector('#hmRerun').style.display = 'none';
@@ -1092,8 +1060,3 @@ function escapeHtml(text) {
   div.textContent = text;
   return div.innerHTML;
 }
-
-// Expose for inline onclick handlers
-window.setActiveProvider = setActiveProvider;
-window.saveAndUseProvider = saveAndUseProvider;
-window.testProviders = testProviders;

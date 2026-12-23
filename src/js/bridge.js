@@ -61,6 +61,7 @@
         sessionId: opts?.sessionId,
         actionId: opts?.actionId,
         userPrompt: opts?.userPrompt ?? null,
+        targetLang: opts?.targetLang ?? null,
         includeImage: !!opts?.includeImage,
       }),
     denyScreenApp: (app) => call('deny_screen_app', { appName: String(app ?? '') }),

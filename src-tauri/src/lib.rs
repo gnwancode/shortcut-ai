@@ -178,7 +178,22 @@ pub fn run() {
                 &settings.screen_hotkey,
                 settings.screen_enabled,
             ) {
-                let _ = register_hotkeys(&handle, "CmdOrCtrl+Shift+Q", "CmdOrCtrl+Shift+S", true);
+                let fallback_clipboard = "CommandOrControl+Shift+Q";
+                let fallback_screen = "CommandOrControl+Shift+S";
+                if register_hotkeys(
+                    &handle,
+                    fallback_clipboard,
+                    fallback_screen,
+                    settings.screen_enabled,
+                ) {
+                    tracing::warn!("configured hotkeys unavailable; using defaults");
+                    let _ = setup_core.update_settings(serde_json::json!({
+                        "hotkey": fallback_clipboard,
+                        "screen_hotkey": fallback_screen,
+                    }));
+                } else {
+                    tracing::error!("default hotkeys could not be registered");
+                }
             }
 
             if first_run {

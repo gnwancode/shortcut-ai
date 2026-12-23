@@ -92,6 +92,8 @@ pub async fn send_with_retry(
                         .get("retry-after")
                         .and_then(|value| value.to_str().ok())
                         .map(str::to_string);
+                    // Drain the body so the connection can be reused for the retry.
+                    let _ = response.bytes().await;
                     last_error = Some(response_error(provider, status.as_u16(), ""));
                     tokio::time::sleep(backoff(attempt, retry_after.as_deref())).await;
                     continue;

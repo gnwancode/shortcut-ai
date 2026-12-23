@@ -69,7 +69,4 @@ object AppConfig {
     }
 
     fun isConfigured(context: Context): Boolean = apiKey(context).isNotBlank()
-
-    fun requiresOpenCodeSession(context: Context): Boolean =
-        baseUrl(context).contains("opencode.ai", ignoreCase = true)
 }

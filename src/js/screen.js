@@ -13,6 +13,25 @@ const SOURCE_LABELS = {
   none: 'Teks tidak tersedia',
 };
 
+const LANGUAGES = [
+  { code: 'id', name: 'Indonesia', flag: '🇮🇩' },
+  { code: 'en', name: 'English', flag: '🇺🇸' },
+  { code: 'ja', name: '日本語', flag: '🇯🇵' },
+  { code: 'ko', name: '한국어', flag: '🇰🇷' },
+  { code: 'zh', name: '中文', flag: '🇨🇳' },
+  { code: 'ar', name: 'العربية', flag: '🇸🇦' },
+  { code: 'es', name: 'Español', flag: '🇪🇸' },
+  { code: 'fr', name: 'Français', flag: '🇫🇷' },
+  { code: 'de', name: 'Deutsch', flag: '🇩🇪' },
+  { code: 'pt', name: 'Português', flag: '🇧🇷' },
+  { code: 'ru', name: 'Русский', flag: '🇷🇺' },
+  { code: 'th', name: 'ไทย', flag: '🇹🇭' },
+  { code: 'vi', name: 'Tiếng Việt', flag: '🇻🇳' },
+  { code: 'ms', name: 'Melayu', flag: '🇲🇾' },
+];
+
+let pendingLangAction = null;
+
 document.addEventListener('DOMContentLoaded', async () => {
   // Listeners first: the capture may finish before initAPI resolves.
   window.shortcutAI.onScreenLoading((data) => showLoading(data));
@@ -66,6 +85,7 @@ function bindControls() {
   document.getElementById('screenDenyApp').addEventListener('click', denyApp);
   document.getElementById('screenAskSend').addEventListener('click', sendAsk);
   document.getElementById('screenCopyText').addEventListener('click', copyScreenText);
+  document.getElementById('langBack')?.addEventListener('click', closeLanguageSelector);
 
   document.getElementById('screenAskInput').addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -85,6 +105,10 @@ function bindControls() {
       return;
     }
     if (event.key === 'Escape') {
+      if (document.getElementById('langOverlay')?.classList.contains('active')) {
+        closeLanguageSelector();
+        return;
+      }
       close();
       return;
     }
@@ -122,6 +146,7 @@ function showLoading(data) {
 function showContext(view) {
   screenView = view;
   imageEnabled = false;
+  closeLanguageSelector();
 
   setHeader(view);
   document.getElementById('screenDot').classList.remove('reading');
@@ -256,10 +281,58 @@ function renderActions() {
   });
 }
 
-async function dispatch(action, userPrompt = null) {
+function closeLanguageSelector() {
+  pendingLangAction = null;
+  document.getElementById('langOverlay')?.classList.remove('active');
+}
+
+function showLanguageSelector(action, userPrompt = null) {
+  const overlay = document.getElementById('langOverlay');
+  const list = document.getElementById('langList');
+  if (!overlay || !list) {
+    // No overlay available: fall back to the default target language.
+    dispatch(action, userPrompt, null, true);
+    return;
+  }
+  pendingLangAction = { action, userPrompt };
+  list.replaceChildren(...LANGUAGES.map(lang => {
+    const item = document.createElement('div');
+    item.className = 'lang-item';
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    const flag = document.createElement('span');
+    flag.className = 'lang-flag';
+    flag.textContent = lang.flag;
+    const name = document.createElement('span');
+    name.textContent = lang.name;
+    item.append(flag, name);
+    const choose = () => {
+      overlay.classList.remove('active');
+      const pending = pendingLangAction;
+      pendingLangAction = null;
+      if (pending) dispatch(pending.action, pending.userPrompt, lang.code, true);
+    };
+    item.addEventListener('click', choose);
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        choose();
+      }
+    });
+    return item;
+  }));
+  overlay.classList.add('active');
+  list.querySelector('.lang-item')?.focus();
+}
+
+async function dispatch(action, userPrompt = null, targetLang = null, skipLangSelector = false) {
   if (!screenView) return;
   if (action.needs_vision && !screenView.has_image) {
     showError('Aksi ini membutuhkan gambar layar, tetapi gambar tidak tersedia.');
+    return;
+  }
+  if (action.has_target_lang && !skipLangSelector) {
+    showLanguageSelector(action, userPrompt);
     return;
   }
 
@@ -269,6 +342,7 @@ async function dispatch(action, userPrompt = null) {
       sessionId: screenView.session_id,
       actionId: action.id,
       userPrompt,
+      targetLang,
       includeImage,
     });
   } catch (error) {

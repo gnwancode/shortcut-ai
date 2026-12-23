@@ -143,7 +143,7 @@ Prasyarat: **Windows 10/11** (WebView2 terpasang), **Rust 1.80+** bila build dar
 start.bat
 ```
 
-`start.bat` memakai `target\release\shortcut-ai.exe` bila ada, lalu `dist\shortcut-ai.exe`, atau build release lebih dulu.
+`start.bat` memakai `target\release\shortcut-ai.exe` bila ada, atau build release lebih dulu.
 
 Manual:
 
@@ -180,7 +180,7 @@ target/release/bundle/msi/Shortcut AI_1.0.3_x64_en-US.msi
 - **API key** di Windows Credential Manager (DPAPI), tidak pernah ditulis ke `config.json`.
 - **Pembaruan bertanda tangan**: artifact diverifikasi dengan kunci publik minisign di aplikasi; checksum build tetap diterbitkan.
 - **Kapsul Layar on-demand**: tidak ada tangkapan background; tangkapan hanya saat pintasan; tidak ada network sampai aksi dipilih.
-- **Denylist app** + deteksi field password UIA + penyamaran API key/bearer/email/kartu (Luhn).
+- **Denylist app** + deteksi field password UIA + penyamaran API key/bearer/email/kartu (Luhn) **pada teks**; gambar layar untuk aksi vision dikirim apa adanya.
 - **Prompt injection**: konteks layar dibungkus `<screen_context>` dan ditandai sebagai data tidak tepercaya; tidak bisa memicu tool otomatis.
 - **Pratinjau layar** disimpan terenkripsi DPAPI maksimal **24 jam**, lalu dihapus otomatis; tidak ikut ekspor Markdown.
 
@@ -209,7 +209,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**74 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS, escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
+**76 test** mencakup: deteksi konten, prompt, migrasi config/history, FTS (termasuk paginasi offset), escaping wildcard, Fernet asli dari Python, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider (batas panjang baris), system message Anthropic/Gemini, pembersihan kredensial yang eksplisit, migrasi folder/credentials v1.0, migrasi copy prompt, dan kontrak IPC camelCase/snake_case.
 
 Probe context engine:
 

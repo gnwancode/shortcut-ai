@@ -127,7 +127,8 @@
               <span>Samarkan data sensitif</span>
             </label>
             <span class="form-hint">
-              Kunci API, token, email, dan nomor kartu disamarkan sebelum dikirim ke model.
+              Kunci API, token, email, dan nomor kartu disamarkan pada teks. Gambar layar yang
+              disertakan dikirim apa adanya — jangan aktifkan gambar bila layar berisi data rahasia.
             </span>
           </div>
 
@@ -148,7 +149,7 @@
             Kunci API disimpan di Windows Credential Manager, bukan di file konfigurasi.
             Klik <strong>Simpan &amp; Pakai</strong> untuk mengaktifkan provider.
           </p>
-          <button id="testProviders" class="btn btn-ghost provider-refresh" onclick="testProviders()">Tes koneksi</button>
+          <button id="testProviders" class="btn btn-ghost provider-refresh">Tes koneksi</button>
 
           <div class="provider-grid">
             <article class="provider-card" id="card-ollama">
@@ -171,7 +172,7 @@
                     <option value="llama3.2">llama3.2</option>
                   </select>
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('ollama')">Simpan &amp; Pakai Ollama</button>
+                <button class="btn btn-primary use-btn" data-provider="ollama">Simpan &amp; Pakai Ollama</button>
               </div>
             </article>
 
@@ -193,7 +194,10 @@
                   <label class="form-label" for="openai-model">Model bawaan</label>
                   <input id="openai-model" class="input" value="gpt-4o-mini" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openai')">Simpan &amp; Pakai</button>
+                <div class="provider-actions">
+                  <button class="btn btn-primary use-btn" data-provider="openai">Simpan &amp; Pakai</button>
+                  <button class="btn btn-ghost btn-sm clear-key-btn" data-provider="openai" disabled>Hapus kunci</button>
+                </div>
               </div>
             </article>
 
@@ -215,7 +219,10 @@
                   <label class="form-label" for="gemini-model">Model bawaan</label>
                   <input id="gemini-model" class="input" value="gemini-2.5-flash" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('gemini')">Simpan &amp; Pakai</button>
+                <div class="provider-actions">
+                  <button class="btn btn-primary use-btn" data-provider="gemini">Simpan &amp; Pakai</button>
+                  <button class="btn btn-ghost btn-sm clear-key-btn" data-provider="gemini" disabled>Hapus kunci</button>
+                </div>
               </div>
             </article>
 
@@ -237,7 +244,10 @@
                   <label class="form-label" for="anthropic-model">Model bawaan</label>
                   <input id="anthropic-model" class="input" value="claude-haiku-5-5" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('anthropic')">Simpan &amp; Pakai</button>
+                <div class="provider-actions">
+                  <button class="btn btn-primary use-btn" data-provider="anthropic">Simpan &amp; Pakai</button>
+                  <button class="btn btn-ghost btn-sm clear-key-btn" data-provider="anthropic" disabled>Hapus kunci</button>
+                </div>
               </div>
             </article>
 
@@ -259,7 +269,10 @@
                   <label class="form-label" for="openrouter-model">Model bawaan</label>
                   <input id="openrouter-model" class="input" value="meta-llama/llama-3.3-70b-instruct" spellcheck="false" />
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('openrouter')">Simpan &amp; Pakai</button>
+                <div class="provider-actions">
+                  <button class="btn btn-primary use-btn" data-provider="openrouter">Simpan &amp; Pakai</button>
+                  <button class="btn btn-ghost btn-sm clear-key-btn" data-provider="openrouter" disabled>Hapus kunci</button>
+                </div>
               </div>
             </article>
 
@@ -282,7 +295,10 @@
                   <input id="opencode-model" class="input" value="claude-haiku-5-5" list="opencode-models" spellcheck="false" />
                   <datalist id="opencode-models"></datalist>
                 </div>
-                <button class="btn btn-primary use-btn" onclick="saveAndUseProvider('opencode')">Simpan &amp; Pakai</button>
+                <div class="provider-actions">
+                  <button class="btn btn-primary use-btn" data-provider="opencode">Simpan &amp; Pakai</button>
+                  <button class="btn btn-ghost btn-sm clear-key-btn" data-provider="opencode" disabled>Hapus kunci</button>
+                </div>
               </div>
             </article>
           </div>
@@ -334,12 +350,12 @@
           </div>
 
           <div class="history-toolbar">
-            <input id="historySearch" class="input" placeholder="Cari riwayat…" autocomplete="off" />
+            <input id="historySearch" class="input" placeholder="Cari riwayat…" aria-label="Cari riwayat" autocomplete="off" />
             <button id="historySearchBtn" class="btn btn-ghost">Cari</button>
             <button id="historySearchClearBtn" class="btn btn-ghost">Reset</button>
-            <label class="check" title="Pilih semua">
+            <label class="check" title="Pilih semua item yang tampil di halaman ini">
               <input type="checkbox" id="historySelectAll" />
-              <span>Semua</span>
+              <span>Pilih tampil</span>
             </label>
             <span class="badge" id="historyCount">0 item</span>
           </div>
@@ -391,7 +407,7 @@
     </div>
 
     <!-- ========================== PROMPT MODAL ========================== -->
-    <div class="prompt-modal-overlay" id="promptModalOverlay">
+    <div class="prompt-modal-overlay" id="promptModalOverlay" role="dialog" aria-modal="true" aria-labelledby="promptModalTitle">
       <div class="prompt-modal">
         <h3 class="prompt-modal-title" id="promptModalTitle">Tambah Prompt</h3>
 
@@ -419,7 +435,7 @@
           <label class="form-label" for="pmTemplate">Template prompt</label>
           <textarea id="pmTemplate" class="input" placeholder="Jelaskan teks berikut:&#10;{content}"></textarea>
           <span class="form-hint" id="pmTemplateWarn" style="display: none; color: var(--danger)">
-            Template harus mengandung <code>{content}</code>.
+            Template teks/layar harus mengandung <code>{content}</code>.
           </span>
         </div>
 
@@ -428,6 +444,7 @@
           <label class="toggle"><input type="checkbox" id="pmCtCode" /><span class="toggle-slider"></span><span>Kode</span></label>
           <label class="toggle"><input type="checkbox" id="pmCtImage" /><span class="toggle-slider"></span><span>Gambar</span></label>
           <label class="toggle"><input type="checkbox" id="pmCtScreen" /><span class="toggle-slider"></span><span>Layar</span></label>
+          <label class="toggle" title="Aksi ini membutuhkan atau mengirim gambar layar"><input type="checkbox" id="pmNeedsVision" /><span class="toggle-slider"></span><span>Butuh gambar (vision)</span></label>
         </div>
 
         <div class="prompt-modal-actions">

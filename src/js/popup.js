@@ -115,6 +115,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Keyboard navigation
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('langOverlay')?.classList.contains('active')) {
+      document.getElementById('langOverlay').classList.remove('active');
+      _pendingLangActionId = null;
+      return;
+    }
+
     // Don't intercept when typing in the Ask AI input
     if (document.activeElement === document.getElementById('askAiInput')) {
       if (e.key === 'Escape') {
@@ -387,20 +393,32 @@ function showLanguageSelector(action) {
   LANGUAGES.forEach((lang) => {
     const item = document.createElement('div');
     item.className = 'lang-item';
-    item.innerHTML = `
-      <span class="lang-flag">${lang.flag}</span>
-      <span>${lang.name}</span>
-    `;
-    item.addEventListener('click', () => {
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    const flag = document.createElement('span');
+    flag.className = 'lang-flag';
+    flag.textContent = lang.flag;
+    const name = document.createElement('span');
+    name.textContent = lang.name;
+    item.append(flag, name);
+    const choose = () => {
       langOverlay.classList.remove('active');
       const targetId = _pendingLangActionId || 'translate';
       _pendingLangActionId = null;
       executeSelectedAction(targetId, lang.code);
+    };
+    item.addEventListener('click', choose);
+    item.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        choose();
+      }
     });
     langList.appendChild(item);
   });
 
   langOverlay.classList.add('active');
+  langList.querySelector('.lang-item')?.focus();
 }
 
 // --- Execute Action ---

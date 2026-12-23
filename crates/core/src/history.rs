@@ -102,6 +102,7 @@ impl History {
         })
     }
 
+    #[cfg(test)]
     pub fn save(
         &self,
         action_id: &str,
@@ -201,11 +202,21 @@ impl History {
     }
 
     pub fn search(&self, query: &str, limit: usize) -> Result<Vec<HistoryItem>> {
+        self.search_page(query, limit, 0)
+    }
+
+    pub fn search_page(
+        &self,
+        query: &str,
+        limit: usize,
+        offset: usize,
+    ) -> Result<Vec<HistoryItem>> {
         let trimmed = query.trim();
         if trimmed.is_empty() {
             return Ok(Vec::new());
         }
         let conn = self.lock();
+        let offset = offset as i64;
 
         if self.fts {
             let expression = fts_expression(trimmed);
@@ -220,12 +231,14 @@ impl History {
                  JOIN interactions i ON i.id = f.rowid
                  WHERE interactions_fts MATCH ?1
                  ORDER BY i.id DESC
-                 LIMIT ?2",
+                 LIMIT ?2 OFFSET ?3",
             );
             if let Ok(mut statement) = result {
-                if let Ok(rows) = statement.query_map(params![expression, limit as i64], map_item) {
+                if let Ok(rows) =
+                    statement.query_map(params![expression, limit as i64, offset], map_item)
+                {
                     let items: Vec<HistoryItem> = rows.flatten().collect();
-                    if !items.is_empty() {
+                    if !items.is_empty() || offset > 0 {
                         return Ok(items);
                     }
                 }
@@ -245,9 +258,9 @@ impl History {
                 OR content_preview LIKE ?1 ESCAPE '\\'
                 OR response LIKE ?1 ESCAPE '\\'
              ORDER BY id DESC
-             LIMIT ?2",
+             LIMIT ?2 OFFSET ?3",
         )?;
-        let rows = statement.query_map(params![pattern, limit as i64], map_item)?;
+        let rows = statement.query_map(params![pattern, limit as i64, offset], map_item)?;
         Ok(rows.flatten().collect())
     }
 
@@ -610,6 +623,30 @@ mod tests {
             .unwrap();
         let results = history.search("50%", 10).unwrap();
         assert_eq!(results.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn search_pages_do_not_overlap() {
+        let (history, dir) = temp_history();
+        for index in 0..4 {
+            history
+                .save(
+                    "explain",
+                    &format!("pagination token {index}"),
+                    "answer",
+                    "ollama",
+                    "m",
+                )
+                .unwrap();
+        }
+        let first = history.search_page("pagination", 2, 0).unwrap();
+        let second = history.search_page("pagination", 2, 2).unwrap();
+        assert_eq!(first.len(), 2);
+        assert_eq!(second.len(), 2);
+        for item in &first {
+            assert!(second.iter().all(|other| other.id != item.id));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

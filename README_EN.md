@@ -145,7 +145,7 @@ Outputs `target/release/bundle/nsis/Shortcut AI_1.0.3_x64-setup.exe` and `.../ms
 - API keys live in the **Windows Credential Manager** (DPAPI), never in `config.json`.
 - **Signed updates**: artifacts are verified against the minisign public key embedded in the app; build checksums are still published.
 - **On-demand screen capture**: no background capture, no network until an action is chosen.
-- **App denylist** + UIA password-field detection + API key/bearer/email/card redaction (Luhn).
+- **App denylist** + UIA password-field detection + API key/bearer/email/card redaction (Luhn) **in text**; screenshots included for vision actions are sent as-is.
 - **Prompt injection**: screen content is wrapped in `<screen_context>` and marked as untrusted data; it cannot trigger tools automatically.
 - **Screen thumbnails** are DPAPI-encrypted, kept at most **24 hours**, then deleted; never included in Markdown export.
 
@@ -165,7 +165,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**74 tests** cover detection, prompts, config/history migration, FTS, wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
+**76 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers (with a line-length cap), Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, prompt-copy migration, and the camelCase/snake_case IPC contracts.
 
 Context probe:
 

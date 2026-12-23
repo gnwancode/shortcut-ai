@@ -22,10 +22,13 @@ license metadata can be listed with `cargo metadata` or `cargo-deny`.
 | tokio-util | MIT | Cancellation tokens |
 | serde / serde_json | MIT OR Apache-2.0 | Serialization |
 | rusqlite (bundled SQLite) | MIT; SQLite public domain | Local history |
-| fernet | MIT OR Apache-2.0 | Local secrets |
+| fernet | MIT OR Apache-2.0 | Legacy Python Fernet migration only |
 | image | MIT OR Apache-2.0 | Screenshot encoding |
 | base64 | MIT OR Apache-2.0 | Image payloads |
+| regex | MIT OR Apache-2.0 | Privacy redaction patterns |
 | tracing / tracing-subscriber | MIT | Logging |
+| tracing-appender | MIT | Daily log rotation |
+| windows / uiautomation / pollster | MIT OR Apache-2.0 | Windows OCR and UI Automation |
 | windows-sys | MIT OR Apache-2.0 | Win32 APIs |
 
 ## Android

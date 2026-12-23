@@ -482,8 +482,13 @@ impl App {
         self.history.list(limit, offset)
     }
 
-    pub fn history_search(&self, query: &str, limit: usize) -> Result<Vec<HistoryItem>> {
-        self.history.search(query, limit)
+    pub fn history_search(
+        &self,
+        query: &str,
+        limit: usize,
+        offset: usize,
+    ) -> Result<Vec<HistoryItem>> {
+        self.history.search_page(query, limit, offset)
     }
 
     pub fn history_get(&self, id: i64) -> Result<Option<HistoryDetail>> {

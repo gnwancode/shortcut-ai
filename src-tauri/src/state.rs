@@ -55,6 +55,7 @@ pub struct ScreenActionPayload {
     pub action_name: String,
     pub action_icon: String,
     pub user_prompt: Option<String>,
+    pub target_lang: Option<String>,
     pub include_image: bool,
     pub app_label: String,
 }
@@ -146,6 +147,8 @@ pub struct AppState {
     pub target_window: Arc<AtomicIsize>,
     /// Guards against stacking multiple popup auto-hide timers.
     pub popup_generation: Arc<AtomicU64>,
+    /// Guards against an older background clipboard capture overwriting a newer one.
+    pub clipboard_generation: Arc<AtomicU64>,
     pub clipboard_payload: Arc<Mutex<Option<ClipboardPayload>>>,
     pub action_payload: Arc<Mutex<Option<ActionPayload>>>,
     pub screen: Arc<Mutex<Option<ScreenSession>>>,
@@ -167,6 +170,7 @@ impl AppState {
             cancellations: Arc::new(Mutex::new(HashMap::new())),
             target_window: Arc::new(AtomicIsize::new(0)),
             popup_generation: Arc::new(AtomicU64::new(0)),
+            clipboard_generation: Arc::new(AtomicU64::new(0)),
             clipboard_payload: Arc::new(Mutex::new(None)),
             action_payload: Arc::new(Mutex::new(None)),
             screen: Arc::new(Mutex::new(None)),
@@ -222,6 +226,7 @@ mod tests {
             action_name: "Jelaskan Layar".into(),
             action_icon: "🖥️".into(),
             user_prompt: None,
+            target_lang: None,
             include_image: false,
             app_label: "Chrome · Example".into(),
         };

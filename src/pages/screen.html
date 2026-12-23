@@ -9,7 +9,7 @@
 </head>
 <body>
   <div class="shell screen-shell" id="screen">
-    <header class="screen-head">
+    <header class="screen-head" data-tauri-drag-region>
       <div class="screen-app">
         <span class="screen-dot" id="screenDot"></span>
         <div class="screen-app-info">
@@ -85,6 +85,14 @@
       <span class="screen-privacy">🔒 Tidak dikirim sampai kamu memilih</span>
       <button id="screenDenyApp" class="screen-deny" style="display: none">Kecualikan aplikasi ini</button>
     </footer>
+
+    <div class="lang-overlay" id="langOverlay" role="dialog" aria-modal="true" aria-label="Pilih bahasa tujuan">
+      <div class="lang-head">
+        <button id="langBack" class="btn-icon" title="Kembali" aria-label="Kembali">←</button>
+        <span>Pilih bahasa tujuan</span>
+      </div>
+      <div class="lang-list" id="langList"></div>
+    </div>
   </div>
 
   <script src="../js/bridge.js"></script>

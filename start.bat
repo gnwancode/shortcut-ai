@@ -8,11 +8,6 @@ if exist "target\release\shortcut-ai.exe" (
     exit /b 0
 )
 
-if exist "dist\shortcut-ai.exe" (
-    start "" "dist\shortcut-ai.exe"
-    exit /b 0
-)
-
 where cargo >nul 2>nul
 if errorlevel 1 (
     echo [ERROR] Rust toolchain not found.

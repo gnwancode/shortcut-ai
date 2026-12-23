@@ -1,7 +1,6 @@
 /**
  * Shortcut AI — API layer (Tauri IPC)
  *
- * Same function names as the old HTTP layer so the page scripts are unchanged.
  * Streaming uses a Tauri Channel; cancelling actually drops the upstream HTTP
  * request instead of only hiding the UI.
  */
@@ -30,12 +29,12 @@ async function detectContent(content, hasImage = false) {
   return invoke('detect_content', { content, hasImage });
 }
 
-/**
- * Execute an AI action with streaming.
- * @returns {{abort: Function}}
- */
-function executeActionStream(params, onChunk, onDone, onError) {
-  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+function makeRequestId() {
+  return (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
+}
+
+/** One channel wrapper for every streaming command (main, screen, follow-up). */
+function streamController(requestId, onChunk, onDone, onError) {
   const channel = new Channel();
   let settled = false;
   let totalChars = 0;
@@ -60,33 +59,53 @@ function executeActionStream(params, onChunk, onDone, onError) {
     }
   };
 
-  invoke('run_action', {
-    request: {
-      action_id: params.action_id,
-      content: params.content || '',
-      image_base64: params.image_base64 || null,
-      image_mime_type: params.image_mime_type || null,
-      target_lang: params.target_lang || null,
-      user_prompt: params.user_prompt || null,
-      provider: params.provider || null,
-      model: params.model || null,
-    },
-    requestId,
-    stream: STREAM_ENABLED,
-    onEvent: channel,
-  }).catch((error) => {
-    if (settled) return;
-    settled = true;
-    onError?.(error instanceof Error ? error : new Error(String(error)));
-  });
-
   return {
+    channel,
+    isSettled: () => settled,
+    stop: () => { settled = true; },
     abort() {
       if (settled) return;
       settled = true;
       invoke('cancel_action', { requestId }).catch(() => {});
     },
   };
+}
+
+function invokeStream(command, args, onChunk, onDone, onError) {
+  const requestId = makeRequestId();
+  const controller = streamController(requestId, onChunk, onDone, onError);
+  invoke(command, {
+    ...args,
+    requestId,
+    stream: STREAM_ENABLED,
+    onEvent: controller.channel,
+  }).catch((error) => {
+    if (controller.isSettled()) return;
+    controller.stop();
+    onError?.(error instanceof Error ? error : new Error(String(error)));
+  });
+  return { abort: () => controller.abort() };
+}
+
+function actionRequest(params) {
+  return {
+    action_id: params.action_id,
+    content: params.content || '',
+    image_base64: params.image_base64 || null,
+    image_mime_type: params.image_mime_type || null,
+    target_lang: params.target_lang || null,
+    user_prompt: params.user_prompt || null,
+    provider: params.provider || null,
+    model: params.model || null,
+  };
+}
+
+/**
+ * Execute an AI action with streaming.
+ * @returns {{abort: Function}}
+ */
+function executeActionStream(params, onChunk, onDone, onError) {
+  return invokeStream('run_action', { request: actionRequest(params) }, onChunk, onDone, onError);
 }
 
 /**
@@ -94,144 +113,38 @@ function executeActionStream(params, onChunk, onDone, onError) {
  * full screenshot stay in Rust; only the answer chunks cross the channel.
  */
 function executeScreenActionStream(payload, onChunk, onDone, onError) {
-  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
-  const channel = new Channel();
-  let settled = false;
-  let totalChars = 0;
-
-  channel.onmessage = (event) => {
-    if (settled) return;
-    if (event.type === 'chunk') {
-      totalChars += event.text.length;
-      if (totalChars > MAX_STREAM_CHARS) {
-        settled = true;
-        invoke('cancel_action', { requestId }).catch(() => {});
-        onError?.(new Error('Jawaban dipotong: melebihi batas 200.000 karakter'));
-        return;
-      }
-      onChunk?.(event.text);
-    } else if (event.type === 'done') {
-      settled = true;
-      onDone?.(event);
-    } else if (event.type === 'error') {
-      settled = true;
-      onError?.(new Error(event.message));
-    }
-  };
-
-  invoke('run_screen_action', {
+  return invokeStream('run_screen_action', {
     sessionId: payload.session_id,
     actionId: payload.action_id,
     userPrompt: payload.user_prompt || null,
+    targetLang: payload.target_lang || null,
     includeImage: !!payload.include_image,
-    requestId,
-    stream: STREAM_ENABLED,
-    onEvent: channel,
-  }).catch((error) => {
-    if (settled) return;
-    settled = true;
-    onError?.(error instanceof Error ? error : new Error(String(error)));
-  });
-
-  return {
-    abort() {
-      if (settled) return;
-      settled = true;
-      invoke('cancel_action', { requestId }).catch(() => {});
-    },
-  };
+  }, onChunk, onDone, onError);
 }
 
 // --- Follow-up --------------------------------------------------------------
 
-function followUpChannel(onChunk, onDone, onError) {
-  const channel = new Channel();
-  let settled = false;
-  let totalChars = 0;
-  channel.onmessage = (event) => {
-    if (settled) return;
-    if (event.type === 'chunk') {
-      totalChars += event.text.length;
-      if (totalChars > MAX_STREAM_CHARS) {
-        settled = true;
-        onError?.(new Error('Jawaban dipotong: melebihi batas 200.000 karakter'));
-        return;
-      }
-      onChunk?.(event.text);
-    } else if (event.type === 'done') {
-      settled = true;
-      onDone?.(event);
-    } else if (event.type === 'error') {
-      settled = true;
-      onError?.(new Error(event.message));
-    }
-  };
-  return { channel, isSettled: () => settled, stop: () => { settled = true; } };
-}
-
 function executeFollowUpStream(params, onChunk, onDone, onError) {
-  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
-  const { channel, isSettled, stop } = followUpChannel(onChunk, onDone, onError);
-
-  invoke('run_follow_up', {
-    request: {
-      action_id: params.action_id,
-      content: params.content || '',
-      image_base64: params.image_base64 || null,
-      image_mime_type: params.image_mime_type || null,
-      target_lang: params.target_lang || null,
-      user_prompt: params.user_prompt || null,
-      provider: params.provider || null,
-      model: params.model || null,
-    },
+  return invokeStream('run_follow_up', {
+    request: actionRequest(params),
     initialAnswer: params.initial_answer || '',
     turns: params.turns || [],
     userPrompt: params.follow_up || '',
-    requestId,
-    stream: STREAM_ENABLED,
-    onEvent: channel,
-  }).catch((error) => {
-    if (isSettled()) return;
-    onError?.(error instanceof Error ? error : new Error(String(error)));
-  });
-
-  return {
-    abort() {
-      if (isSettled()) return;
-      stop();
-      invoke('cancel_action', { requestId }).catch(() => {});
-    },
-  };
+  }, onChunk, onDone, onError);
 }
 
 function executeScreenFollowUpStream(payload, initialAnswer, turns, followUp, provider, model, onChunk, onDone, onError) {
-  const requestId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random();
-  const { channel, isSettled, stop } = followUpChannel(onChunk, onDone, onError);
-
-  invoke('run_screen_follow_up', {
+  return invokeStream('run_screen_follow_up', {
     sessionId: payload.session_id,
     actionId: payload.action_id,
     originalUserPrompt: payload.user_prompt || null,
+    targetLang: payload.target_lang || null,
     initialAnswer,
     turns,
     userPrompt: followUp,
     provider: provider || null,
     model: model || null,
-    requestId,
-    stream: STREAM_ENABLED,
-    onEvent: channel,
-  }).catch((error) => {
-    if (isSettled()) return;
-    onError?.(error instanceof Error ? error : new Error(String(error)));
-  });
-
-  return {
-    abort() {
-      if (isSettled()) return;
-      stop();
-      invoke('cancel_action', { requestId }).catch(() => {});
-    },
-  };
+  }, onChunk, onDone, onError);
 }
 
 // --- Settings ---------------------------------------------------------------
@@ -289,9 +202,9 @@ async function clearHistory() {
   return { cleared: true, count };
 }
 
-async function searchHistory(query, limit = 50) {
-  const items = await invoke('search_history', { q: query, limit });
-  return { items, query, limit };
+async function searchHistory(query, limit = 50, offset = 0) {
+  const items = await invoke('search_history', { q: query, limit, offset });
+  return { items, query, limit, offset };
 }
 
 async function exportHistory(ids) {

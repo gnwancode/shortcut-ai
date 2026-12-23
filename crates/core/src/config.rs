@@ -245,8 +245,11 @@ impl ConfigStore {
         // Rewrite the file once so plaintext keys move to the credential store
         // and the marker replaces them.
         if migrated {
-            let _ = store.save();
+            if let Err(err) = store.save() {
+                tracing::warn!(?err, "failed to persist migrated settings");
+            }
         }
+        secret::cleanup_legacy_files(store.paths());
         Ok(store)
     }
 
@@ -329,6 +332,7 @@ impl ConfigStore {
             ));
         }
 
+        self.persist(&next)?;
         {
             let mut guard = self
                 .settings
@@ -336,7 +340,6 @@ impl ConfigStore {
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             *guard = next;
         }
-        self.save()?;
 
         for name in cleared {
             let _ = secret::delete(&name);
@@ -360,13 +363,17 @@ impl ConfigStore {
 
     /// Persist settings. Secrets go to the OS credential store, never the file.
     pub fn save(&self) -> Result<()> {
-        let snapshot = self.settings();
+        self.persist(&self.settings())
+    }
 
+    fn persist(&self, snapshot: &Settings) -> Result<()> {
         for name in PROVIDER_NAMES {
             if let Some(provider) = snapshot.provider(name) {
                 if let Some(key) = provider.api_key.as_deref() {
-                    if !key.trim().is_empty() && !is_masked(key) {
-                        let _ = secret::write(name, key);
+                    if !key.trim().is_empty() && !is_masked(key) && !secret::write(name, key) {
+                        return Err(Error::Cred(format!(
+                            "Gagal menyimpan kunci API {name} ke credential store"
+                        )));
                     }
                 }
             }

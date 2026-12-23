@@ -9,7 +9,7 @@
 </head>
 <body>
   <div class="shell popup-shell" id="popup">
-    <header class="popup-head">
+    <header class="popup-head" data-tauri-drag-region>
       <div class="brand">
         <img class="brand-mark" src="../mark.svg" alt="" aria-hidden="true" />
         <span class="brand-name">Shortcut <span class="brand-ai">AI</span></span>
@@ -72,7 +72,7 @@
       </label>
     </footer>
 
-    <div class="lang-overlay" id="langOverlay">
+    <div class="lang-overlay" id="langOverlay" role="dialog" aria-modal="true" aria-label="Pilih bahasa tujuan">
       <div class="lang-head">
         <button id="langBack" class="btn-icon" title="Kembali">←</button>
         <span>Pilih bahasa tujuan</span>
