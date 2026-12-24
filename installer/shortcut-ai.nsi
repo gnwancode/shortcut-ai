@@ -41,6 +41,7 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Shortcut AI - GPL-3.0-or-later"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE"
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -53,6 +54,9 @@ Section "Shortcut AI" SecMain
   SetOutPath "$INSTDIR"
   SetOverwrite on
 
+  ; Let a running instance release the executable before it is replaced.
+  nsExec::Exec 'taskkill /IM ${APP_EXE} /F'
+
   File "${SOURCE_EXE}"
   File "..\LICENSE"
   File "..\THIRD_PARTY_NOTICES.md"
@@ -64,7 +68,6 @@ Section "Shortcut AI" SecMain
 
   CreateDirectory "$SMPROGRAMS\Shortcut AI"
   CreateShortcut "$SMPROGRAMS\Shortcut AI\Shortcut AI.lnk" "$INSTDIR\${APP_EXE}"
-  CreateShortcut "$DESKTOP\Shortcut AI.lnk" "$INSTDIR\${APP_EXE}"
 
   ; Drop the old Tauri-bundle uninstall entry if it exists.
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Shortcut AI"
@@ -87,11 +90,38 @@ Section "Shortcut AI" SecMain
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
+Section "Desktop shortcut" SecDesktop
+  SetShellVarContext current
+  CreateShortcut "$DESKTOP\Shortcut AI.lnk" "$INSTDIR\${APP_EXE}"
+SectionEnd
+
 Section "Uninstall"
   SetShellVarContext current
 
   ; Close the app if it is still running so the executable can be replaced.
   nsExec::Exec 'taskkill /IM ${APP_EXE} /F'
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ShortcutAI"
+
+  ; Personal data + API keys are kept unless the user confirms, or /PURGE is
+  ; explicitly passed in silent mode.
+  StrCpy $R1 "0"
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/PURGE" $R2
+  IfErrors check_silent
+    StrCpy $R1 "1"
+    Goto purge_decision_done
+  check_silent:
+    IfSilent purge_decision_done
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Hapus juga pengaturan, riwayat, dan kunci API Shortcut AI?" IDNO purge_decision_done IDYES set_purge
+  set_purge:
+    StrCpy $R1 "1"
+  purge_decision_done:
+  ${If} $R1 == "1"
+    ; Let the Rust helper remove credentials + the data directory safely.
+    ExecWait '"$INSTDIR\${APP_EXE}" --uninstall-cleanup'
+    ; Fallback cleanup if the executable was already removed.
+    RMDir /r "$PROFILE\.shortcut-ai"
+  ${EndIf}
 
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\rightclick-ai.exe"

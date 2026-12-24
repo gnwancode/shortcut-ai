@@ -13,6 +13,7 @@ mod imp {
 
     use windows_sys::core::BOOL;
     use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT};
+    use windows_sys::Win32::Graphics::Dwm::DwmFlush;
     use windows_sys::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
@@ -39,6 +40,48 @@ mod imp {
 
     pub fn foreground_window() -> isize {
         unsafe { GetForegroundWindow() as isize }
+    }
+
+    /// Register or remove the per-user autostart entry (`HKCU\...\Run`).
+    pub fn set_autostart(enabled: bool) -> Result<(), String> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        if enabled {
+            let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+            let value = format!("\"{}\" --background", exe.display());
+            let output = std::process::Command::new("reg")
+                .args([
+                    "add",
+                    key,
+                    "/v",
+                    "ShortcutAI",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    &value,
+                    "/f",
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|err| err.to_string())?;
+            if !output.status.success() {
+                return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+            }
+        } else {
+            let output = std::process::Command::new("reg")
+                .args(["delete", key, "/v", "ShortcutAI", "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|err| err.to_string())?;
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                if !stderr.contains("unable to find") && !stderr.contains("tidak dapat menemukan") {
+                    return Err(stderr.trim().to_string());
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Bring a window to the foreground so UI Automation can read browser page
@@ -69,6 +112,10 @@ mod imp {
 
     /// Hide a window from BitBlt/PrintWindow captures (Windows 10 2004+).
     /// Used for the context capsule so it never appears in its own screenshot.
+    pub fn flush_composition() -> bool {
+        unsafe { DwmFlush() >= 0 }
+    }
+
     pub fn exclude_from_capture(hwnd: isize) {
         if hwnd == 0 {
             return;
@@ -277,7 +324,15 @@ mod imp {
         0
     }
 
+    pub fn set_autostart(_enabled: bool) -> Result<(), String> {
+        Ok(())
+    }
+
     pub fn focus_window(_hwnd: isize) -> bool {
+        false
+    }
+
+    pub fn flush_composition() -> bool {
         false
     }
 

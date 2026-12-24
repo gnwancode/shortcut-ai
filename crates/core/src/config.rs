@@ -51,6 +51,8 @@ impl Default for OllamaConfig {
 pub struct Settings {
     pub hotkey: String,
     pub language: String,
+    pub theme: String,
+    pub autostart: bool,
     pub ollama: OllamaConfig,
     pub openai: ProviderConfig,
     pub gemini: ProviderConfig,
@@ -75,6 +77,8 @@ impl Default for Settings {
         Self {
             hotkey: "CommandOrControl+Shift+Q".to_string(),
             language: "id".to_string(),
+            theme: "dark".to_string(),
+            autostart: false,
             ollama: OllamaConfig::default(),
             openai: ProviderConfig {
                 enabled: false,
@@ -317,6 +321,12 @@ impl ConfigStore {
             return Err(Error::msg(format!(
                 "Unknown provider: {}",
                 next.active_provider
+            )));
+        }
+        if !matches!(next.theme.as_str(), "dark" | "light" | "system") {
+            return Err(Error::msg(format!(
+                "Tema tidak dikenal: {} (pilih dark, light, atau system)",
+                next.theme
             )));
         }
         if next.hotkey.trim().is_empty() {

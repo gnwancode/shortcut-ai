@@ -9,12 +9,16 @@ impl DesktopApp {
         let ctx = ui.ctx().clone();
         if !self.screen.capture_excluded {
             if let Some(hwnd) = crate::platform::find_window(std::process::id(), "layar") {
-                crate::platform::exclude_from_capture(hwnd);
+                let skip =
+                    cfg!(debug_assertions) && std::env::var_os("SHORTCUT_AI_SKIP_WDA").is_some();
+                if !skip {
+                    crate::platform::exclude_from_capture(hwnd);
+                }
                 self.screen.capture_excluded = true;
             }
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BG))
+            .frame(egui::Frame::new().fill(theme::bg()))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
 
@@ -45,7 +49,9 @@ impl DesktopApp {
                         ui.add_space(12.0);
                         ui.add(
                             egui::Label::new(
-                                RichText::new(&title).size(10.5).color(theme::TEXT_TERTIARY),
+                                RichText::new(&title)
+                                    .size(12.0)
+                                    .color(theme::text_tertiary()),
                             )
                             .truncate(),
                         );
@@ -54,10 +60,10 @@ impl DesktopApp {
                 }
 
                 let body_margin = egui::Margin {
-                    left: 12,
-                    right: 12,
-                    top: 8,
-                    bottom: 10,
+                    left: 16,
+                    right: 16,
+                    top: 10,
+                    bottom: 14,
                 };
 
                 if self.screen.lang_open {
@@ -71,8 +77,8 @@ impl DesktopApp {
                         if let Some(action) = &self.screen.pending_action {
                             ui.label(
                                 RichText::new(format!("{} — pilih bahasa", action.name))
-                                    .size(12.0)
-                                    .color(theme::TEXT_SECONDARY),
+                                    .size(13.0)
+                                    .color(theme::text_secondary()),
                             );
                         }
                         match ui_widgets::language_picker(ui) {
@@ -130,8 +136,8 @@ impl DesktopApp {
                             ui.spinner();
                             ui.label(
                                 RichText::new("Membaca konteks layar…")
-                                    .size(11.5)
-                                    .color(theme::TEXT_TERTIARY),
+                                    .size(13.0)
+                                    .color(theme::text_tertiary()),
                             );
                             ui.add_space(10.0);
                             for width in [0.9_f32, 0.7, 0.8, 0.55] {
@@ -139,7 +145,7 @@ impl DesktopApp {
                                     egui::vec2(ui.available_width() * width, 10.0),
                                     egui::Sense::hover(),
                                 );
-                                ui.painter().rect_filled(rect, 5.0, theme::RAISED);
+                                ui.painter().rect_filled(rect, 5.0, theme::raised());
                             }
                         }
                         ScreenPhase::Denied { app, app_name } => {
@@ -153,8 +159,8 @@ impl DesktopApp {
                                             "{} dikecualikan dari pembacaan layar.",
                                             app_name.if_empty(app)
                                         ))
-                                        .size(12.0)
-                                        .color(theme::TEXT_SECONDARY),
+                                        .size(13.0)
+                                        .color(theme::text_secondary()),
                                     )
                                     .wrap(),
                                 );
@@ -180,14 +186,14 @@ impl DesktopApp {
                                 ui.add(
                                     egui::Label::new(
                                         RichText::new(message)
-                                            .size(11.5)
-                                            .color(theme::TEXT_SECONDARY),
+                                            .size(13.0)
+                                            .color(theme::text_secondary()),
                                     )
                                     .wrap(),
                                 );
                                 ui.add_space(8.0);
                                 if ui.add(theme::accent_button("Coba lagi")).clicked() {
-                                    self.retry_screen();
+                                    self.retry_screen(&ctx);
                                 }
                                 if ui.button("Tutup").clicked() {
                                     self.screen.open = false;
@@ -202,11 +208,11 @@ impl DesktopApp {
                     if let Some(toast) = &self.toast {
                         ui.label(
                             RichText::new(&toast.message)
-                                .size(11.0)
+                                .size(12.5)
                                 .color(if toast.error {
-                                    theme::DANGER
+                                    theme::danger()
                                 } else {
-                                    theme::ACCENT_HOVER
+                                    theme::accent_hover()
                                 }),
                         );
                     }
@@ -221,15 +227,15 @@ impl DesktopApp {
         let context = capture.context.clone();
 
         egui::Frame::new()
-            .fill(theme::ELEVATED)
-            .stroke(egui::Stroke::new(1.0, theme::BORDER))
-            .corner_radius(10)
-            .inner_margin(10)
+            .fill(theme::elevated())
+            .stroke(egui::Stroke::new(1.0, theme::border()))
+            .corner_radius(12)
+            .inner_margin(12)
             .show(ui, |ui| {
                 ui.set_min_width(ui.available_width());
                 ui.horizontal(|ui| {
                     if let Some(texture) = &self.screen.thumb_texture {
-                        ui_widgets::show_texture(ui, texture, egui::vec2(64.0, 64.0), 8.0);
+                        ui_widgets::show_texture(ui, texture, egui::vec2(72.0, 72.0), 8.0);
                     }
                     ui.vertical(|ui| {
                         let source = match context.text_source.as_str() {
@@ -238,14 +244,14 @@ impl DesktopApp {
                             _ => "Teks tidak tersedia",
                         };
                         ui.horizontal(|ui| {
-                            ui_widgets::pill(ui, source, theme::TEXT_SECONDARY);
+                            ui_widgets::pill(ui, source, theme::text_secondary());
                             ui.label(
                                 RichText::new(format!(
                                     "{} karakter",
                                     context.visible_text.chars().count()
                                 ))
-                                .size(10.5)
-                                .color(theme::TEXT_TERTIARY),
+                                .size(12.0)
+                                .color(theme::text_tertiary()),
                             );
                         });
                         if context.redactions > 0 {
@@ -254,8 +260,8 @@ impl DesktopApp {
                                     "{} data sensitif disamarkan",
                                     context.redactions
                                 ))
-                                .size(10.5)
-                                .color(theme::ACCENT),
+                                .size(12.0)
+                                .color(theme::accent()),
                             );
                         }
                         ui.horizontal(|ui| {
@@ -294,8 +300,8 @@ impl DesktopApp {
             });
 
         egui::Frame::new()
-            .fill(theme::INSET)
-            .stroke(egui::Stroke::new(1.0, theme::BORDER))
+            .fill(theme::inset())
+            .stroke(egui::Stroke::new(1.0, theme::border()))
             .corner_radius(8)
             .inner_margin(8)
             .show(ui, |ui| {
@@ -313,7 +319,9 @@ impl DesktopApp {
                         };
                         ui.add(
                             egui::Label::new(
-                                RichText::new(text).size(11.0).color(theme::TEXT_SECONDARY),
+                                RichText::new(text)
+                                    .size(12.5)
+                                    .color(theme::text_secondary()),
                             )
                             .selectable(true),
                         );
@@ -353,7 +361,7 @@ impl DesktopApp {
 
         // Reserve room for the ask row and the privacy/deny footer so the
         // action list scrolls instead of pushing them out of the capsule.
-        let actions_max_height = (ui.available_height() - 112.0).max(110.0);
+        let actions_max_height = (ui.available_height() - 136.0).max(120.0);
         egui::ScrollArea::vertical()
             .id_salt("screen-actions")
             .max_height(actions_max_height)
@@ -373,26 +381,26 @@ impl DesktopApp {
                         egui::Sense::click()
                     };
                     let (rect, _) = ui.allocate_exact_size(
-                        egui::vec2(ui.available_width(), 42.0),
+                        egui::vec2(ui.available_width(), 52.0),
                         egui::Sense::hover(),
                     );
                     if !disabled && ui.rect_contains_pointer(rect) {
-                        ui.painter().rect_filled(rect, 9.0, theme::HOVER);
+                        ui.painter().rect_filled(rect, 9.0, theme::hover());
                     }
                     let color = if disabled {
-                        theme::TEXT_TERTIARY
+                        theme::text_tertiary()
                     } else {
-                        theme::TEXT
+                        theme::text()
                     };
                     let mut content_ui = ui.new_child(
                         egui::UiBuilder::new()
-                            .max_rect(rect.shrink2(egui::vec2(8.0, 4.0)))
+                            .max_rect(rect.shrink2(egui::vec2(10.0, 5.0)))
                             .layout(egui::Layout::left_to_right(egui::Align::Center)),
                     );
                     content_ui.horizontal_centered(|ui| {
                         egui::Frame::new()
-                            .fill(theme::RAISED)
-                            .stroke(egui::Stroke::new(1.0, theme::BORDER))
+                            .fill(theme::raised())
+                            .stroke(egui::Stroke::new(1.0, theme::border()))
                             .corner_radius(8)
                             .inner_margin(4)
                             .show(ui, |ui| {
@@ -401,15 +409,15 @@ impl DesktopApp {
                         ui.vertical(|ui| {
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(&action.name).strong().size(12.5).color(color),
+                                    RichText::new(&action.name).strong().size(13.5).color(color),
                                 )
                                 .truncate(),
                             );
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(description)
-                                        .size(10.5)
-                                        .color(theme::TEXT_TERTIARY),
+                                        .size(12.0)
+                                        .color(theme::text_tertiary()),
                                 )
                                 .truncate(),
                             );
@@ -421,7 +429,7 @@ impl DesktopApp {
                                     ui_widgets::pill(
                                         ui,
                                         &format!("{}", index + 1),
-                                        theme::TEXT_TERTIARY,
+                                        theme::text_tertiary(),
                                     );
                                 },
                             );
@@ -447,20 +455,20 @@ impl DesktopApp {
 
         let mut submit = false;
         ui.horizontal(|ui| {
-            let width = (ui.available_width() - 44.0).max(80.0);
+            let width = (ui.available_width() - 54.0).max(120.0);
             let edit = egui::TextEdit::singleline(&mut self.screen.ask_input)
                 .id(ask_id)
                 .hint_text("Tanya tentang layar ini…  ( / )")
                 .desired_width(width)
-                .margin(egui::Margin::symmetric(10, 6));
+                .margin(egui::Margin::symmetric(12, 8));
             let response = ui.add(edit);
             if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                 submit = true;
             }
             if ui
                 .add(
-                    egui::Button::new(RichText::new("↵").strong().color(theme::ON_ACCENT))
-                        .fill(theme::ACCENT),
+                    egui::Button::new(RichText::new("↵").strong().color(theme::on_accent()))
+                        .fill(theme::accent()),
                 )
                 .clicked()
             {
@@ -486,7 +494,11 @@ impl DesktopApp {
         }
 
         if let Some((message, _)) = &self.screen.status_message {
-            ui.label(RichText::new(message).size(11.0).color(theme::ACCENT_HOVER));
+            ui.label(
+                RichText::new(message)
+                    .size(12.5)
+                    .color(theme::accent_hover()),
+            );
         }
 
         ui.separator();
@@ -496,8 +508,8 @@ impl DesktopApp {
                     .add(
                         egui::Button::new(
                             RichText::new("Kecualikan aplikasi ini")
-                                .size(10.0)
-                                .color(theme::TEXT_TERTIARY),
+                                .size(11.5)
+                                .color(theme::text_tertiary()),
                         )
                         .fill(Color32::TRANSPARENT),
                     )
@@ -508,8 +520,8 @@ impl DesktopApp {
                 ui.add(
                     egui::Label::new(
                         RichText::new("🔒 Tidak dikirim")
-                            .size(10.0)
-                            .color(theme::TEXT_TERTIARY),
+                            .size(11.5)
+                            .color(theme::text_tertiary()),
                     )
                     .truncate(),
                 )

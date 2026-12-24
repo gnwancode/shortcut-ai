@@ -15,9 +15,69 @@ pub mod update;
 
 use std::sync::Arc;
 
+fn portable_requested() -> bool {
+    if let Some(value) = std::env::var_os("SHORTCUT_AI_PORTABLE") {
+        return value == "1" || value == "true";
+    }
+    if std::env::var_os("SHORTCUT_AI_DATA")
+        .map(|value| !value.is_empty())
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("portable.flag").exists()))
+        .unwrap_or(false)
+}
+
+fn resolve_app_paths() -> Result<(shortcut_core::paths::AppPaths, bool), String> {
+    let portable = portable_requested();
+    if portable {
+        shortcut_core::secret::set_portable(true);
+        let data_dir = match std::env::var_os("SHORTCUT_AI_DATA") {
+            Some(value) if !value.is_empty() => std::path::PathBuf::from(value),
+            _ => {
+                let exe = std::env::current_exe().map_err(|err| err.to_string())?;
+                exe.parent()
+                    .ok_or_else(|| "folder aplikasi tidak ditemukan".to_string())?
+                    .join("data")
+            }
+        };
+        let paths = shortcut_core::paths::AppPaths::with_data_dir(data_dir)
+            .map_err(|err| err.to_string())?;
+        Ok((paths, true))
+    } else {
+        let paths = shortcut_core::paths::AppPaths::resolve().map_err(|err| err.to_string())?;
+        Ok((paths, false))
+    }
+}
+
+fn uninstall_cleanup() {
+    shortcut_core::secret::set_portable(false);
+    shortcut_core::secret::purge_all();
+    let _ = platform::set_autostart(false);
+    if let Ok(paths) = shortcut_core::paths::AppPaths::resolve() {
+        let exe = std::env::current_exe().ok();
+        let safe = exe
+            .as_ref()
+            .map(|exe| !exe.starts_with(&paths.data_dir))
+            .unwrap_or(true)
+            && paths.data_dir.components().count() >= 3;
+        if safe && paths.data_dir.exists() {
+            let _ = std::fs::remove_dir_all(&paths.data_dir);
+        }
+    }
+}
+
 pub fn run() {
-    let paths = match shortcut_core::paths::AppPaths::resolve() {
-        Ok(paths) => paths,
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|arg| arg == "--uninstall-cleanup") {
+        uninstall_cleanup();
+        return;
+    }
+    let (paths, portable) = match resolve_app_paths() {
+        Ok(value) => value,
         Err(error) => {
             eprintln!("Gagal menyiapkan folder data: {error}");
             return;
@@ -25,7 +85,8 @@ pub fn run() {
     };
     logging::init(&paths);
     let first_run = !paths.config().exists();
-    let show_settings = first_run || std::env::args().any(|arg| arg == "--settings");
+    let show_settings = (first_run || args.iter().any(|arg| arg == "--settings"))
+        && !args.iter().any(|arg| arg == "--background");
 
     let instance = match single_instance::SingleInstance::new("app.shortcutai.desktop") {
         Ok(instance) => instance,
@@ -51,6 +112,9 @@ pub fn run() {
             return;
         }
     };
+    if !portable {
+        let _ = platform::set_autostart(core.config.settings().autostart);
+    }
     if first_run {
         if let Err(error) = core.config.save() {
             tracing::warn!(?error, "failed to materialise config.json");
@@ -106,7 +170,8 @@ pub fn run() {
         "Shortcut AI",
         options,
         Box::new(move |cc| {
-            theme::apply(&cc.egui_ctx);
+            let theme_mode = core.config.settings().theme;
+            theme::apply(&cc.egui_ctx, &theme_mode);
             Ok(Box::new(app::DesktopApp::new(core, rx, show_settings)))
         }),
     );

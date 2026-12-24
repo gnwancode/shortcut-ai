@@ -8,11 +8,36 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 
 pub fn init(paths: &AppPaths) {
+    init_with_retention(paths, 14);
+}
+
+fn cleanup_old_logs(log_dir: &std::path::Path, keep_days: u64) {
+    let Ok(entries) = fs::read_dir(log_dir) else {
+        return;
+    };
+    let max_age = std::time::Duration::from_secs(keep_days * 24 * 60 * 60);
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with("app.log.") {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        let Ok(modified) = metadata.modified() else {
+            continue;
+        };
+        if modified.elapsed().map(|age| age > max_age).unwrap_or(false) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+pub fn init_with_retention(paths: &AppPaths, keep_days: u64) {
     let log_dir = paths.log_dir();
     let _ = fs::create_dir_all(&log_dir);
-
-    // A blocking writer keeps logs complete even if the process is killed
-    // shortly after start (the non-blocking guard is never dropped in a static).
+    cleanup_old_logs(&log_dir, keep_days);
     let file_appender = tracing_appender::rolling::daily(&log_dir, "app.log");
 
     let filter = EnvFilter::try_from_env("SHORTCUT_AI_LOG")

@@ -8,7 +8,7 @@ impl DesktopApp {
     pub(crate) fn draw_result(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BG))
+            .frame(egui::Frame::new().fill(theme::bg()))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
 
@@ -52,7 +52,7 @@ impl DesktopApp {
                 let label = if self.result.is_screen {
                     self.result.app_label.clone()
                 } else if !self.result.provider.is_empty() {
-                    format!(" · {}", self.result.provider)
+                    format!("Provider: {}", self.result.provider)
                 } else {
                     String::new()
                 };
@@ -63,9 +63,9 @@ impl DesktopApp {
                             egui::Button::new(
                                 RichText::new(if self.result.pinned { "●" } else { "⌖" }).color(
                                     if self.result.pinned {
-                                        theme::ACCENT
+                                        theme::accent()
                                     } else {
-                                        theme::TEXT_SECONDARY
+                                        theme::text_secondary()
                                     },
                                 ),
                             )
@@ -87,12 +87,12 @@ impl DesktopApp {
                 });
                 if !label.is_empty() {
                     ui.horizontal(|ui| {
-                        ui.add_space(12.0);
+                        ui.add_space(16.0);
                         ui.add(
                             egui::Label::new(
                                 RichText::new(label.trim())
-                                    .size(10.5)
-                                    .color(theme::TEXT_TERTIARY),
+                                    .size(12.0)
+                                    .color(theme::text_tertiary()),
                             )
                             .truncate(),
                         );
@@ -103,19 +103,19 @@ impl DesktopApp {
                 if let Some(error) = self.result.error.clone() {
                     let has_retry = self.result.request.is_some();
                     egui::Frame::new()
-                        .fill(theme::BG)
-                        .inner_margin(18)
+                        .fill(theme::bg())
+                        .inner_margin(24)
                         .show(ui, |ui| {
                             ui.vertical_centered(|ui| {
-                                ui.add_space(28.0);
+                                ui.add_space(36.0);
                                 ui.label(RichText::new("⚠️").size(26.0));
                                 ui.label(RichText::new("Terjadi Kesalahan").strong().size(13.5));
                                 ui.add_space(4.0);
                                 ui.add(
                                     egui::Label::new(
                                         RichText::new(&error)
-                                            .size(11.5)
-                                            .color(theme::TEXT_TERTIARY),
+                                            .size(13.0)
+                                            .color(theme::text_tertiary()),
                                     )
                                     .wrap(),
                                 );
@@ -139,19 +139,19 @@ impl DesktopApp {
                         });
                 } else {
                     let footer_h = if self.result.streaming || self.result.error.is_none() {
-                        40.0
+                        48.0
                     } else {
                         0.0
                     };
-                    let follow_up_h = if !self.result.streaming { 42.0 } else { 0.0 };
-                    // The body frame adds 10 pt vertical padding on both sides,
+                    let follow_up_h = if !self.result.streaming { 54.0 } else { 0.0 };
+                    // The body frame adds 12 pt vertical padding on both sides,
                     // and the separators take a few more pixels. Reserve those
                     // so the footer stays inside the viewport.
-                    let body_h = (ui.available_height() - footer_h - follow_up_h - 24.0).max(80.0);
+                    let body_h = (ui.available_height() - footer_h - follow_up_h - 30.0).max(90.0);
 
                     egui::Frame::new()
-                        .fill(theme::BG)
-                        .inner_margin(egui::Margin::symmetric(14, 10))
+                        .fill(theme::bg())
+                        .inner_margin(egui::Margin::symmetric(18, 12))
                         .show(ui, |ui| {
                             ui.set_min_height(body_h);
                             ui.set_max_height(body_h);
@@ -166,8 +166,8 @@ impl DesktopApp {
                                                 ui.spinner();
                                                 ui.label(
                                                     RichText::new("Menunggu jawaban…")
-                                                        .size(11.5)
-                                                        .color(theme::TEXT_TERTIARY),
+                                                        .size(13.0)
+                                                        .color(theme::text_tertiary()),
                                                 );
                                             });
                                         }
@@ -176,7 +176,7 @@ impl DesktopApp {
                                     }
                                     if self.result.streaming && !self.result.full_text.is_empty() {
                                         ui.label(
-                                            RichText::new("▍").color(theme::ACCENT).size(13.0),
+                                            RichText::new("▍").color(theme::accent()).size(13.0),
                                         );
                                     }
                                 });
@@ -186,11 +186,12 @@ impl DesktopApp {
                         ui.separator();
                         let mut send = false;
                         ui.horizontal(|ui| {
-                            ui.add_space(8.0);
+                            ui.add_space(16.0);
+                            let width = (ui.available_width() - 86.0).max(120.0);
                             let edit = egui::TextEdit::singleline(&mut self.result.follow_up_input)
                                 .hint_text("Tanya lanjutan…")
-                                .desired_width(ui.available_width() - 78.0)
-                                .margin(egui::Margin::symmetric(10, 6));
+                                .desired_width(width)
+                                .margin(egui::Margin::symmetric(12, 8));
                             let response = ui.add(edit);
                             if response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                                 send = true;
@@ -207,7 +208,7 @@ impl DesktopApp {
                     if footer_h > 0.0 {
                         ui.separator();
                         ui.horizontal(|ui| {
-                            ui.add_space(10.0);
+                            ui.add_space(16.0);
                             let elapsed = if self.result.streaming {
                                 self.result.started_at.elapsed().as_secs_f32()
                             } else {
@@ -233,7 +234,11 @@ impl DesktopApp {
                                     }
                                 }
                             }
-                            ui.label(RichText::new(stats).size(10.5).color(theme::TEXT_TERTIARY));
+                            ui.label(
+                                RichText::new(stats)
+                                    .size(12.0)
+                                    .color(theme::text_tertiary()),
+                            );
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
@@ -272,11 +277,11 @@ impl DesktopApp {
                 if let Some(toast) = &self.toast {
                     ui.label(
                         RichText::new(&toast.message)
-                            .size(11.0)
+                            .size(12.5)
                             .color(if toast.error {
-                                theme::DANGER
+                                theme::danger()
                             } else {
-                                theme::ACCENT_HOVER
+                                theme::accent_hover()
                             }),
                     );
                 }

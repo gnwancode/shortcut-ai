@@ -17,6 +17,18 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Ensure Perl is available (vendored OpenSSL build)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command perl -ErrorAction SilentlyContinue)) {
+            choco install strawberryperl -y --no-progress
+            foreach ($dir in @("C:\Strawberry\perl\bin", "C:\Strawberry\c\bin")) {
+              if (Test-Path $dir) { Add-Content -Path $env:GITHUB_PATH -Value $dir }
+            }
+            $env:Path = "C:\Strawberry\perl\bin;C:\Strawberry\c\bin;" + $env:Path
+          }
+          perl --version | Select-Object -First 2
+
       - name: Format
         run: cargo fmt --all -- --check
 

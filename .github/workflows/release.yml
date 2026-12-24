@@ -21,6 +21,18 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Ensure Perl is available (vendored OpenSSL build)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command perl -ErrorAction SilentlyContinue)) {
+            choco install strawberryperl -y --no-progress
+            foreach ($dir in @("C:\Strawberry\perl\bin", "C:\Strawberry\c\bin")) {
+              if (Test-Path $dir) { Add-Content -Path $env:GITHUB_PATH -Value $dir }
+            }
+            $env:Path = "C:\Strawberry\perl\bin;C:\Strawberry\c\bin;" + $env:Path
+          }
+          perl --version | Select-Object -First 2
+
       - name: Resolve and verify version
         shell: pwsh
         run: |
@@ -108,7 +120,7 @@ jobs:
         run: |
           $version = $env:VERSION
           $zip = "dist\shortcut-ai_${version}_x64-portable.zip"
-          Compress-Archive -Path "target\release\shortcut-ai.exe", "LICENSE", "THIRD_PARTY_NOTICES.md" -DestinationPath $zip -Force
+          Compress-Archive -Path "target\release\shortcut-ai.exe", "installer\portable.flag", "LICENSE", "THIRD_PARTY_NOTICES.md" -DestinationPath $zip -Force
           $files = @((Get-Item $env:SETUP_PATH), (Get-Item "$($env:SETUP_PATH).sig"), (Get-Item $zip))
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
@@ -135,6 +147,7 @@ jobs:
             - Windows builds are unsigned, so SmartScreen may show "Windows protected your PC" — choose More info → Run anyway.
 
             Assets are listed in `SHA256SUMS.txt`. Existing settings and history in `%USERPROFILE%\.shortcut-ai` are kept.
+            Full notes: https://github.com/gnwancode/shortcut-ai/blob/main/docs/releases/v${{ env.VERSION }}.md
             License: GPL-3.0-or-later.
           files: |
             ${{ env.SETUP_PATH }}

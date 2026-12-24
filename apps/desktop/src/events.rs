@@ -7,6 +7,7 @@ use shortcut_core::actions::RunOutcome;
 use shortcut_core::provider::ProviderStatus;
 
 use crate::clipboard::ClipboardPayload;
+use crate::update::UpdateInfo;
 
 #[derive(Debug)]
 pub enum AppEvent {
@@ -20,6 +21,9 @@ pub enum AppEvent {
         payload: ClipboardPayload,
     },
     ClipboardError(String),
+    ScreenCaptured {
+        generation: u64,
+    },
     ScreenReady {
         generation: u64,
         hwnd: isize,
@@ -55,6 +59,7 @@ pub enum AppEvent {
         finished: bool,
         exit: bool,
     },
+    UpdateChecked(Result<Option<UpdateInfo>, String>),
 }
 
 static EVENTS_TX: OnceLock<Sender<AppEvent>> = OnceLock::new();
@@ -70,11 +75,18 @@ pub fn set_ui_ctx(ctx: Context) {
 }
 
 pub fn send(event: AppEvent) {
+    let is_stream_chunk = matches!(&event, AppEvent::StreamChunk { .. });
     if let Some(tx) = EVENTS_TX.get() {
         let _ = tx.send(event);
     }
     if let Some(ctx) = UI_CTX.get() {
-        ctx.request_repaint();
+        if is_stream_chunk {
+            // Coalesce token-by-token updates to ~30 fps instead of redrawing
+            // (and re-rendering markdown) on every single chunk.
+            ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        } else {
+            ctx.request_repaint();
+        }
     }
 }
 

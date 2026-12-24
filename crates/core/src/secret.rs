@@ -13,12 +13,15 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
 use crate::paths::AppPaths;
 
 const SERVICE: &str = "shortcut-ai";
 const LEGACY_SERVICE: &str = "rightclick-ai";
+const DB_KEY_PROVIDER: &str = "history-db-key";
+static PORTABLE: AtomicBool = AtomicBool::new(false);
 const LEGACY_PROVIDERS: [&str; 6] = [
     "openai",
     "gemini",
@@ -34,16 +37,136 @@ pub fn init(data_dir: PathBuf) {
     let _ = DATA_DIR.set(data_dir);
 }
 
+/// Portable builds keep secrets in a DPAPI-protected file inside the data
+/// directory instead of the machine-wide Windows Credential Manager.
+pub fn set_portable(enabled: bool) {
+    PORTABLE.store(enabled, Ordering::SeqCst);
+}
+
+pub fn is_portable() -> bool {
+    PORTABLE.load(Ordering::SeqCst)
+}
+
 pub fn read(provider: &str) -> Option<String> {
+    if is_portable() {
+        return portable::read(provider);
+    }
     platform::read(SERVICE, provider)
 }
 
 pub fn write(provider: &str, secret: &str) -> bool {
+    if is_portable() {
+        return portable::write(provider, secret);
+    }
     platform::write(SERVICE, provider, secret)
 }
 
 pub fn delete(provider: &str) -> bool {
+    if is_portable() {
+        return portable::delete(provider);
+    }
     platform::delete(SERVICE, provider)
+}
+
+/// Random 256-bit key (hex encoded) used for the encrypted history database.
+pub fn database_key() -> Result<String, String> {
+    if let Some(existing) = read(DB_KEY_PROVIDER) {
+        let trimmed = existing.trim().to_string();
+        if trimmed.len() == 64 && trimmed.chars().all(|ch| ch.is_ascii_hexdigit()) {
+            return Ok(trimmed);
+        }
+    }
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|err| format!("gagal membuat kunci riwayat: {err}"))?;
+    let key: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    if !write(DB_KEY_PROVIDER, &key) {
+        return Err("gagal menyimpan kunci enkripsi riwayat".to_string());
+    }
+    Ok(key)
+}
+
+/// Remove all Shortcut AI credentials for the current storage backend.
+pub fn purge_all() {
+    if is_portable() {
+        let _ = portable::clear();
+        return;
+    }
+    let mut providers: Vec<&str> = vec![DB_KEY_PROVIDER, "ollama"];
+    providers.extend(crate::config::PROVIDER_NAMES.iter().copied());
+    for provider in providers {
+        let _ = platform::delete(SERVICE, provider);
+        let _ = platform::delete(LEGACY_SERVICE, provider);
+    }
+}
+
+/// DPAPI-protected JSON map (`provider -> secret`) for portable mode.
+mod portable {
+    use super::*;
+
+    fn store_path() -> Option<PathBuf> {
+        DATA_DIR.get().map(|dir| dir.join("secrets.dat"))
+    }
+
+    fn load() -> std::collections::BTreeMap<String, String> {
+        let Some(path) = store_path() else {
+            return Default::default();
+        };
+        let Ok(encrypted) = fs::read(path) else {
+            return Default::default();
+        };
+        let Some(plain) = super::unprotect(&encrypted) else {
+            tracing::warn!("could not decrypt portable secrets file");
+            return Default::default();
+        };
+        serde_json::from_slice(&plain).unwrap_or_default()
+    }
+
+    fn save(map: &std::collections::BTreeMap<String, String>) -> bool {
+        let Some(path) = store_path() else {
+            return false;
+        };
+        let Ok(plain) = serde_json::to_vec(map) else {
+            return false;
+        };
+        let Some(encrypted) = super::protect(&plain) else {
+            return false;
+        };
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let tmp = path.with_extension("dat.tmp");
+        if fs::write(&tmp, encrypted).is_err() {
+            return false;
+        }
+        fs::rename(&tmp, &path).is_ok()
+    }
+
+    pub fn read(provider: &str) -> Option<String> {
+        load().get(provider).cloned()
+    }
+
+    pub fn write(provider: &str, secret: &str) -> bool {
+        let mut map = load();
+        map.insert(provider.to_string(), secret.to_string());
+        save(&map)
+    }
+
+    pub fn delete(provider: &str) -> bool {
+        let mut map = load();
+        let removed = map.remove(provider).is_some();
+        if removed {
+            let _ = save(&map);
+        }
+        removed
+    }
+
+    pub fn clear() -> bool {
+        let Some(path) = store_path() else {
+            return false;
+        };
+        let _ = fs::remove_file(path);
+        true
+    }
 }
 
 /// Scoped variants used by tests so they never touch real provider entries.
@@ -65,6 +188,9 @@ pub fn delete_scoped(service: &str, provider: &str) -> bool {
 /// Move provider keys from the old service name to the new one. Runs once per
 /// launch and is cheap (six CredRead calls).
 pub fn migrate_legacy() {
+    if is_portable() {
+        return;
+    }
     migrate_between(LEGACY_SERVICE, SERVICE);
 }
 

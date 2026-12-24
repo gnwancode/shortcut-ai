@@ -6,14 +6,15 @@
 ![egui](https://img.shields.io/badge/UI-egui%2Feframe%200.38-amber)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-2.0.0-amber)
+![Version](https://img.shields.io/badge/Version-2.1.0-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Versi **2.0.0** adalah migrasi penuh UI desktop ke **Rust native (eframe/egui + wgpu/DirectX 12)**.
-Tidak ada Tauri, WebView2, HTML, JavaScript, atau browser yang dijalankan saat runtime:
-popup, kapsul layar, jendela hasil, dan pengaturan digambar langsung oleh egui di satu
-executable native. Perbaikan daftar model **OpenCode Go** (dropdown model + probe timeout
-12 detik) tetap dibawa. Android tersedia terpisah di
+Versi **2.1.0** melanjutkan UI desktop **Rust native (eframe/egui + wgpu/DirectX 12)** tanpa
+Tauri, WebView2, HTML, JavaScript, atau browser saat runtime. Rilis ini menambahkan tema
+Gelap Lembut/Terang/Ikuti Sistem dengan font Segoe UI, enkripsi penuh `history.db` memakai
+**SQLCipher**, konfirmasi sebelum update dipasang, mode portable yang benar-benar terisolasi,
+perbaikan kapsul layar yang tidak lagi menutupi tangkapan, serta opsi bersihkan data saat
+uninstall. Perbaikan daftar model **OpenCode Go** tetap dibawa. Android tersedia terpisah di
 [rilis Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
 
 > **Unduh:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
@@ -41,12 +42,17 @@ executable native. Perbaikan daftar model **OpenCode Go** (dropdown model + prob
 ### 🎨 UX
 
 - Keyboard-first: `1–9` pilih aksi, `/` fokus input, `Esc` tutup, `Ctrl+C` salin, `Ctrl+S` ekspor
-- Onboarding provider saat pertama kali + tombol **Tes koneksi**
-- **Follow-up + Ulangi** di jendela hasil
+- Tema **Gelap Lembut** (default), **Terang**, atau **Ikuti Sistem**; font Segoe UI dan ukuran teks yang lebih nyaman dibaca
+- Onboarding provider saat pertama kali + tombol **Tes koneksi**; Base URL kustom + dropdown model dari daftar provider
+- **Follow-up + Ulangi** di jendela hasil; **Jalankan ulang** aksi clipboard dari riwayat
 - Tempel otomatis hasil ke aplikasi asal
-- Riwayat lokal dengan pencarian FTS5, ekspor Markdown, detail + pratinjau
+- Drag & drop gambar ke popup, atau pilih file lewat tombol
+- **Autostart saat login** (tersembunyi di tray)
+- Riwayat lokal **terenkripsi SQLCipher** dengan pencarian FTS5, ekspor Markdown, detail + pratinjau
 - **Retensi riwayat** 7/30/90 hari atau selamanya, plus hapus pratinjau
-- Jawaban bertahap dengan markdown (heading, list, task list, tabel, blok kode, tautan aman) + tombol hentikan yang benar-benar membatalkan permintaan
+- Jawaban bertahap dengan markdown (heading, list, task list, tabel, blok kode ber-syntax-highlight, tautan aman) + tombol hentikan yang benar-benar membatalkan permintaan
+- Kapsul layar mengambil gambar **sebelum** jendelanya muncul, sehingga tangkapan tidak pernah tertutup UI Shortcut AI sendiri
+- Update menampilkan versi + catatan rilis dan menunggu konfirmasi **Unduh & Pasang**
 - Sematkan jendela, tray, single instance (launch kedua membuka Pengaturan)
 
 ## 🧠 AI Provider
@@ -76,12 +82,13 @@ apps/desktop/         aplikasi native Rust:
   src/ui_screen.rs      kapsul layar
   src/ui_result.rs      jendela hasil streaming + follow-up + ekspor
   src/ui_settings.rs    pengaturan (umum, layar, provider, prompt, riwayat, tentang)
-  src/theme.rs          tema obsidian/amber
-  src/markdown.rs       renderer markdown untuk egui
-  src/capture.rs        orkestrasi capture layar
+  src/theme.rs          tema slate gelap/terang, font Segoe UI
+  src/markdown.rs       renderer markdown untuk egui + syntax highlight
+  src/capture.rs        capture target (semua jendela aplikasi disembunyikan dulu)
   src/clipboard.rs      clipboard teks/gambar
-  src/update.rs         updater bertanda tangan minisign
-installer/            skrip NSIS installer per-user
+  src/update.rs         updater: cek manifest → konfirmasi → unduh → verifikasi minisign
+crates/core/            riwayat SQLCipher (SQLite + FTS5 terenkripsi), kredensial DPAPI/Credential Manager
+installer/            skrip NSIS installer per-user + portable.flag
 android/              aplikasi Android sideload (Kotlin + Compose + ML Kit)
 ```
 
@@ -103,8 +110,8 @@ Unduh dari [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | Berkas | Kegunaan |
 |---|---|
-| `Shortcut.AI_2.0.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
-| `shortcut-ai_2.0.0_x64-portable.zip` | Portable, ekstrak lalu jalankan `shortcut-ai.exe` |
+| `Shortcut.AI_2.1.0_x64-setup.exe` | Installer NSIS, per-user, tanpa admin |
+| `shortcut-ai_2.1.0_x64-portable.zip` | Portable: ekstrak, jalankan `shortcut-ai.exe`. Berisi `portable.flag` sehingga data + kunci tersimpan di `.\data` (terenkripsi DPAPI), bukan Credential Manager global |
 | `latest.json` + `.sig` | Manifest pembaruan bertanda tangan minisign |
 | [Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2) | APK sideload untuk HP Android 12+ |
 
@@ -119,7 +126,7 @@ Kode sumber tersedia publik sehingga build bisa direproduksi sendiri.
 
 ## 🚀 Menjalankan
 
-Prasyarat: **Windows 10/11** dengan DirectX 12 (GPU atau WARP), dan **Rust 1.95+** bila build dari source.
+Prasyarat runtime: **Windows 10/11** dengan DirectX 12 (GPU atau WARP). Untuk build dari source: **Rust 1.95+** dan **Perl** (dipakai `openssl-src` saat kompilasi SQLCipher/OpenSSL vendored). NSIS diperlukan hanya untuk membuat installer.
 
 ```bat
 start.bat
@@ -144,15 +151,20 @@ Pintasan bawaan: `Ctrl+Shift+Q` (clipboard) dan `Ctrl+Shift+S` (layar). Pintasan
 
 ## 📦 Build installer
 
-Butuh [NSIS 3](https://nsis.sourceforge.io/) (`makensis` ada di `PATH`):
+Butuh [NSIS 3](https://nsis.sourceforge.io/) (`makensis` ada di `PATH`) dan Perl (lihat di atas):
 
 ```powershell
 cargo build --release --locked -p shortcut-ai
 New-Item -ItemType Directory -Force dist | Out-Null
-makensis /DVERSION=2.0.0 installer\shortcut-ai.nsi
+makensis /DVERSION=2.1.0 installer\shortcut-ai.nsi
 ```
 
-Hasil: `dist\Shortcut.AI_2.0.0_x64-setup.exe`.
+Hasil: `dist\Shortcut.AI_2.1.0_x64-setup.exe`. Installer memilih komponen **Desktop shortcut**
+(opsional), menghentikan instance lama sebelum mengganti file, dan mempertahankan data saat update.
+
+**Uninstall:** data pribadi dan kunci API tidak dihapus kecuali kamu memilih **Yes** pada dialog
+uninstall interaktif, atau menjalankan `uninstall.exe /S /PURGE=1` (silent purge). Tanpa opsi itu,
+`/S` mempertahankan data seperti update biasa.
 
 Workflow `.github/workflows/release.yml` (tag `vX.Y.Z`) menjalankan test, build release,
 membuat installer NSIS, menandatanganinya dengan kunci minisign (`TAURI_SIGNING_PRIVATE_KEY`),
@@ -162,8 +174,10 @@ menulis `latest.json`, portable zip, `SHA256SUMS.txt`, lalu mempublikasikan GitH
 
 - **Tanpa server HTTP / WebView.** UI native Rust, tanpa konten web atau IPC.
 - **Link output AI** hanya `http`, `https`, `mailto`; dibuka lewat shell OS, bukan child webview.
-- **API key** di Windows Credential Manager (DPAPI), tidak pernah ditulis ke `config.json`.
-- **Pembaruan bertanda tangan**: installer diverifikasi dengan kunci publik minisign di aplikasi sebelum dijalankan senyap; checksum build tetap diterbitkan.
+- **API key** di Windows Credential Manager (DPAPI), tidak pernah ditulis ke `config.json`; mode portable menyimpannya dalam `secrets.dat` DPAPI di folder data portable.
+- **Riwayat terenkripsi SQLCipher** dengan kunci 256-bit acak yang disimpan di Credential Manager/DPAPI. Database plaintext lama dimigrasikan sekali secara otomatis dan salinan plaintext dihapus.
+- **Pembaruan bertanda tangan**: manifest harus berasal dari GitHub Releases proyek, versi di trusted comment minisign harus cocok dengan manifest, installer diverifikasi penuh sebelum dijalankan senyap setelah konfirmasi pengguna.
+- **Log** dibersihkan otomatis setelah 14 hari; teks layar/prompt tidak ditulis ke log.
 - **Kapsul Layar on-demand**: tidak ada tangkapan background; tangkapan hanya saat pintasan; tidak ada network sampai aksi dipilih.
 - **Denylist app** + deteksi field password UIA + penyamaran API key/bearer/email/kartu (Luhn) **pada teks**; gambar layar untuk aksi vision dikirim apa adanya.
 - **Prompt injection**: konteks layar dibungkus `<screen_context>` dan ditandai sebagai data tidak tepercaya; tidak bisa memicu tool otomatis.
@@ -177,7 +191,8 @@ Semua di `~/.shortcut-ai` (override `SHORTCUT_AI_DATA`, nama lama `RIGHTCLICK_AI
 |---|---|
 | `config.json` | Bentuk lama + field screen; API key tetap placeholder |
 | `custom_prompts.json` | Prompt lama + 8 aksi layar + prompt kustom |
-| `history.db` | Skema lama + kolom `source/app/title/url` + `screen_thumbs` |
+| `history.db` | SQLCipher terenkripsi; skema lama + `source/app/title/url` + `screen_thumbs`; plaintext lama otomatis dimigrasikan |
+| `secrets.dat` | Hanya mode portable: peta kredensial terenkripsi DPAPI (menggantikan Credential Manager) |
 | Credential Manager | Target `shortcut-ai` / `provider@shortcut-ai`; migrasi sekali dari `rightclick-ai` / Python |
 | `keys.json` + `.encryption_key` | Fernet lama didekripsi sekali lalu dipindah ke vault |
 
@@ -191,7 +206,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**77 test** mencakup deteksi konten, prompt, migrasi config/history, FTS (termasuk paginasi offset), escaping wildcard, Fernet asli, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial, migrasi folder/credentials v1.0, verifikasi tanda tangan minisign, serta pembersihan teks layar.
+**83 test** mencakup deteksi konten, prompt, migrasi config/history, FTS (termasuk paginasi offset), escaping wildcard, Fernet asli, Credential Manager UTF-16, DPAPI, pratinjau 24 jam, retensi riwayat, parser streaming semua provider, system message Anthropic/Gemini, pembersihan kredensial, migrasi folder/credentials v1.0, enkripsi SQLCipher + migrasi plaintext + penolakan kunci salah, verifikasi tanda tangan & versi minisign, serta penempatan jendela multi-monitor/DPI.
 
 Probe context engine:
 

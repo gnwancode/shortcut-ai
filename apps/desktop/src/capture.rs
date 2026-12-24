@@ -53,12 +53,26 @@ pub fn spawn_capture(
         }
         let uia_ms = started.elapsed().as_millis() as u64;
 
+        // Make sure the target owns the foreground, our own windows have been
+        // hidden by the UI thread, and DWM has finished composing before the
+        // pixels are sampled from the screen.
+        if platform::foreground_window() != hwnd {
+            platform::focus_window(hwnd);
+            std::thread::sleep(Duration::from_millis(60));
+        }
+        platform::flush_composition();
+        std::thread::sleep(Duration::from_millis(40));
+
         let capture_started = Instant::now();
         let image = shortcut_context::capture::capture_window(
             hwnd,
             (info.left, info.top, info.right, info.bottom),
         );
         let capture_ms = capture_started.elapsed().as_millis() as u64;
+
+        // Pixels are safely captured; the capsule may now appear in its
+        // loading state while OCR/redaction finishes off the critical path.
+        events::send(AppEvent::ScreenCaptured { generation });
 
         let options = CaptureOptions {
             include_image: true,

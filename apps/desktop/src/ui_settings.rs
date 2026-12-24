@@ -89,6 +89,8 @@ pub struct SettingsState {
     pub update_status: String,
     pub update_progress: Option<f32>,
     pub update_busy: bool,
+    pub update_available: Option<crate::update::UpdateInfo>,
+    pub pending_rerun: Option<(shortcut_core::actions::RunRequest, String, String)>,
     pub confirm: Option<ConfirmDialog>,
 }
 
@@ -126,6 +128,14 @@ const PROVIDER_DEFAULTS: [(&str, &str); 5] = [
     ("opencode", "claude-haiku-5-5"),
 ];
 
+fn theme_label(mode: &str) -> &'static str {
+    match mode {
+        "light" => "Terang",
+        "system" => "Ikuti Sistem",
+        _ => "Gelap Lembut",
+    }
+}
+
 fn provider_label(name: &'static str) -> (&'static str, &'static str) {
     PROVIDER_LABELS
         .iter()
@@ -158,6 +168,17 @@ fn mask_key(key: &str) -> String {
     shortcut_core::config::mask_api_key(key)
 }
 
+fn provider_default_base(name: &str) -> &'static str {
+    match name {
+        "openai" => "https://api.openai.com/v1",
+        "gemini" => "https://generativelanguage.googleapis.com",
+        "anthropic" => "https://api.anthropic.com",
+        "openrouter" => "https://openrouter.ai/api/v1",
+        "opencode" => "https://opencode.ai/zen/go/v1",
+        _ => "",
+    }
+}
+
 impl SettingsState {
     pub fn new(core: &shortcut_core::App) -> Self {
         let settings = core.config.settings();
@@ -181,7 +202,10 @@ impl SettingsState {
                 ProviderForm {
                     key_input: String::new(),
                     model_input: model,
-                    base_url: String::new(),
+                    base_url: settings
+                        .provider(name)
+                        .and_then(|config| config.base_url.clone())
+                        .unwrap_or_default(),
                 },
             );
         }
@@ -211,6 +235,8 @@ impl SettingsState {
             update_status: format!("Versi saat ini: {}", env!("CARGO_PKG_VERSION")),
             update_progress: None,
             update_busy: false,
+            update_available: None,
+            pending_rerun: None,
             confirm: None,
         }
     }
@@ -359,14 +385,14 @@ impl DesktopApp {
         self.poll_hotkey_capture(&ctx);
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BG))
+            .frame(egui::Frame::new().fill(theme::bg()))
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui_widgets::title_bar(ui, "Shortcut AI — Pengaturan", |ui| {
                     ui_widgets::close_button(ui);
                     if ui
                         .add(
-                            egui::Button::new(RichText::new("—").color(theme::TEXT_SECONDARY))
+                            egui::Button::new(RichText::new("—").color(theme::text_secondary()))
                                 .fill(Color32::TRANSPARENT),
                         )
                         .on_hover_text("Minimalkan")
@@ -379,11 +405,11 @@ impl DesktopApp {
                 let available = ui.available_size();
                 ui.horizontal_top(|ui| {
                     ui.allocate_ui_with_layout(
-                        egui::vec2(196.0, available.y),
+                        egui::vec2(230.0, available.y),
                         Layout::top_down(Align::LEFT),
                         |ui| {
-                            ui.spacing_mut().item_spacing.y = 2.0;
-                            ui.add_space(8.0);
+                            ui.spacing_mut().item_spacing.y = 4.0;
+                            ui.add_space(12.0);
                             for (section, label) in [
                                 (SettingsSection::General, "Umum"),
                                 (SettingsSection::Screen, "Layar"),
@@ -393,19 +419,19 @@ impl DesktopApp {
                                 (SettingsSection::About, "Tentang"),
                             ] {
                                 let active = self.settings.section == section;
-                                let text = RichText::new(label).size(12.5).color(if active {
-                                    theme::ACCENT_HOVER
+                                let text = RichText::new(label).size(13.5).color(if active {
+                                    theme::accent_hover()
                                 } else {
-                                    theme::TEXT_SECONDARY
+                                    theme::text_secondary()
                                 });
                                 let button = egui::Button::new(text)
                                     .fill(if active {
-                                        theme::ACCENT_SUBTLE
+                                        theme::accent_subtle()
                                     } else {
                                         Color32::TRANSPARENT
                                     })
                                     .stroke(egui::Stroke::NONE);
-                                if ui.add_sized([180.0, 32.0], button).clicked() {
+                                if ui.add_sized([206.0, 40.0], button).clicked() {
                                     self.settings.section = section;
                                     match section {
                                         SettingsSection::Providers => {
@@ -437,7 +463,7 @@ impl DesktopApp {
                                 .auto_shrink([false, false])
                                 .show(ui, |ui| {
                                     egui::Frame::new()
-                                        .inner_margin(egui::Margin::symmetric(24, 18))
+                                        .inner_margin(egui::Margin::symmetric(28, 22))
                                         .show(ui, |ui| {
                                             self.draw_settings_content(ui, &ctx);
                                         });
@@ -449,11 +475,11 @@ impl DesktopApp {
                 if let Some(toast) = &self.toast {
                     ui.label(
                         RichText::new(&toast.message)
-                            .size(11.0)
+                            .size(12.5)
                             .color(if toast.error {
-                                theme::DANGER
+                                theme::danger()
                             } else {
-                                theme::ACCENT_HOVER
+                                theme::accent_hover()
                             }),
                     );
                 }
@@ -476,18 +502,18 @@ impl DesktopApp {
     }
 
     fn draw_general(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Umum").strong().size(17.0));
+        ui.label(RichText::new("Umum").strong().size(21.0));
         ui.label(
             RichText::new("Perilaku dasar aplikasi dan pintasan global.")
-                .size(11.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(13.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(12.0);
 
         ui.label(
             RichText::new("Pintasan global")
-                .size(11.5)
-                .color(theme::TEXT_SECONDARY),
+                .size(13.0)
+                .color(theme::text_secondary()),
         );
         let capturing = self.settings.capturing_hotkey == Some(HotkeyTarget::General);
         let text = if capturing {
@@ -497,7 +523,7 @@ impl DesktopApp {
         };
         if ui
             .add_sized(
-                [260.0, 30.0],
+                [280.0, 36.0],
                 egui::Button::new(RichText::new(text).monospace()),
             )
             .clicked()
@@ -510,15 +536,15 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Klik lalu tekan kombinasi. Minimal satu tombol pengubah (Ctrl/Alt/Shift) + satu tombol.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(10.0);
 
         ui.label(
             RichText::new("Bahasa tujuan bawaan")
-                .size(11.5)
-                .color(theme::TEXT_SECONDARY),
+                .size(13.0)
+                .color(theme::text_secondary()),
         );
         let mut language = self.settings.settings.language.clone();
         egui::ComboBox::from_id_salt("settings-language")
@@ -542,8 +568,64 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Dipakai oleh aksi Terjemahkan saat bahasa tidak dipilih manual.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
+        );
+        ui.add_space(10.0);
+
+        ui.label(
+            RichText::new("Tema tampilan")
+                .size(13.0)
+                .color(theme::text_secondary()),
+        );
+        let mut theme_mode = self.settings.settings.theme.clone();
+        egui::ComboBox::from_id_salt("settings-theme")
+            .selected_text(theme_label(&theme_mode))
+            .show_ui(ui, |ui| {
+                for (value, label) in [
+                    ("dark", "Gelap Lembut"),
+                    ("light", "Terang"),
+                    ("system", "Ikuti Sistem"),
+                ] {
+                    ui.selectable_value(&mut theme_mode, value.to_string(), label);
+                }
+            });
+        if theme_mode != self.settings.settings.theme {
+            match self.apply_settings_patch(serde_json::json!({ "theme": theme_mode })) {
+                Ok(()) => self.toast(format!("Tema: {}", theme_label(&theme_mode)), false),
+                Err(error) => self.toast(error, true),
+            }
+        }
+        ui.label(
+            RichText::new(
+                "Gelap Lembut memakai latar slate dan teks terang yang lebih nyaman dibaca.",
+            )
+            .size(12.0)
+            .color(theme::text_tertiary()),
+        );
+        ui.add_space(10.0);
+
+        let mut autostart = self.settings.settings.autostart;
+        if ui
+            .checkbox(&mut autostart, "Jalankan otomatis saat login Windows")
+            .changed()
+        {
+            match self.apply_settings_patch(serde_json::json!({ "autostart": autostart })) {
+                Ok(()) => self.toast(
+                    if autostart {
+                        "Autostart diaktifkan"
+                    } else {
+                        "Autostart dinonaktifkan"
+                    },
+                    false,
+                ),
+                Err(error) => self.toast(error, true),
+            }
+        }
+        ui.label(
+            RichText::new("Aplikasi mulai tersembunyi di tray dan siap menerima pintasan global.")
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(10.0);
 
@@ -568,8 +650,8 @@ impl DesktopApp {
             RichText::new(
                 "Munculkan jawaban saat sedang dibuat. Nonaktifkan untuk menunggu hasil lengkap.",
             )
-            .size(10.5)
-            .color(theme::TEXT_TERTIARY),
+            .size(12.0)
+            .color(theme::text_tertiary()),
         );
         ui.add_space(10.0);
 
@@ -592,17 +674,17 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Hasil disalin ke clipboard lalu ditempel otomatis ke jendela yang aktif sebelum popup dibuka.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
     }
 
     fn draw_screen_section(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Layar").strong().size(17.0));
+        ui.label(RichText::new("Layar").strong().size(21.0));
         ui.label(
             RichText::new("Kapsul Layar membaca jendela aktif hanya saat kamu menekan pintasan. Tidak ada tangkapan di background, dan tidak ada data yang dikirim sampai kamu memilih aksi.")
-                .size(11.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(13.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(12.0);
 
@@ -624,8 +706,8 @@ impl DesktopApp {
 
         ui.label(
             RichText::new("Pintasan layar")
-                .size(11.5)
-                .color(theme::TEXT_SECONDARY),
+                .size(13.0)
+                .color(theme::text_secondary()),
         );
         let capturing = self.settings.capturing_hotkey == Some(HotkeyTarget::Screen);
         let text = if capturing {
@@ -635,7 +717,7 @@ impl DesktopApp {
         };
         if ui
             .add_sized(
-                [260.0, 30.0],
+                [280.0, 36.0],
                 egui::Button::new(RichText::new(text).monospace()),
             )
             .clicked()
@@ -648,8 +730,8 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Pintasan ini bersifat global dan eksklusif — kombinasinya tidak bisa dipakai aplikasi lain. Ctrl+Shift+S adalah Save As di banyak aplikasi; ganti bila mengganggu.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(10.0);
 
@@ -693,15 +775,15 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Kunci API, token, email, dan nomor kartu disamarkan pada teks. Gambar layar yang disertakan dikirim apa adanya — jangan aktifkan gambar bila layar berisi data rahasia.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(10.0);
 
         ui.label(
             RichText::new("Aplikasi yang tidak dibaca")
-                .size(11.5)
-                .color(theme::TEXT_SECONDARY),
+                .size(13.0)
+                .color(theme::text_secondary()),
         );
         let response = ui.add(
             egui::TextEdit::multiline(&mut self.settings.denylist_text)
@@ -714,8 +796,8 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Satu nama proses per baris, mis. keepass.exe. Password manager dan layar login sudah dikecualikan secara bawaan.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
         if self.settings.denylist_dirty && ui.add(theme::accent_button("Simpan daftar")).clicked() {
             let list: Vec<String> = self
@@ -743,11 +825,11 @@ impl DesktopApp {
     }
 
     fn draw_providers(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Provider AI").strong().size(17.0));
+        ui.label(RichText::new("Provider AI").strong().size(21.0));
         ui.label(
             RichText::new("Kunci API disimpan di Windows Credential Manager, bukan di file konfigurasi. Klik Simpan & Pakai untuk mengaktifkan provider.")
-                .size(11.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(13.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(8.0);
         ui.horizontal(|ui| {
@@ -762,8 +844,8 @@ impl DesktopApp {
                 ui.spinner();
                 ui.label(
                     RichText::new("Memeriksa provider & memuat daftar model… (bisa ±6 detik untuk OpenCode Go)")
-                        .size(10.5)
-                        .color(theme::TEXT_TERTIARY),
+                        .size(12.0)
+                        .color(theme::text_tertiary()),
                 );
             }
         });
@@ -796,45 +878,45 @@ impl DesktopApp {
         theme::card_frame().show(ui, |ui| {
             ui.horizontal(|ui| {
                 egui::Frame::new()
-                    .fill(theme::RAISED)
-                    .stroke(egui::Stroke::new(1.0, theme::BORDER))
+                    .fill(theme::raised())
+                    .stroke(egui::Stroke::new(1.0, theme::border()))
                     .corner_radius(8)
                     .inner_margin(6)
                     .show(ui, |ui| {
                         ui.label(
                             RichText::new(provider_initials(name))
                                 .monospace()
-                                .size(11.0)
-                                .color(theme::TEXT_SECONDARY),
+                                .size(12.5)
+                                .color(theme::text_secondary()),
                         );
                     });
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(label).strong().size(12.5));
-                    ui.label(RichText::new(desc).size(10.5).color(theme::TEXT_TERTIARY));
+                    ui.label(RichText::new(label).strong().size(13.5));
+                    ui.label(RichText::new(desc).size(12.0).color(theme::text_tertiary()));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let (badge_text, color) = if self.settings.providers_loading && status.is_none()
                     {
-                        ("Memeriksa…".to_string(), theme::TEXT_TERTIARY)
+                        ("Memeriksa…".to_string(), theme::text_tertiary())
                     } else if let Some(status) = &status {
                         if !status.configured && name != "ollama" {
-                            ("Belum ada kunci".to_string(), theme::TEXT_TERTIARY)
+                            ("Belum ada kunci".to_string(), theme::text_tertiary())
                         } else if !status.enabled {
-                            ("Belum aktif".to_string(), theme::TEXT_TERTIARY)
+                            ("Belum aktif".to_string(), theme::text_tertiary())
                         } else if status.healthy {
                             (
                                 format!("Siap ({} model)", status.models.len()),
-                                theme::SUCCESS,
+                                theme::success(),
                             )
                         } else {
-                            ("Offline".to_string(), theme::DANGER)
+                            ("Offline".to_string(), theme::danger())
                         }
                     } else if !configured && name != "ollama" {
-                        ("Belum ada kunci".to_string(), theme::TEXT_TERTIARY)
+                        ("Belum ada kunci".to_string(), theme::text_tertiary())
                     } else if active {
-                        ("Aktif".to_string(), theme::SUCCESS)
+                        ("Aktif".to_string(), theme::success())
                     } else {
-                        ("Belum aktif".to_string(), theme::TEXT_TERTIARY)
+                        ("Belum aktif".to_string(), theme::text_tertiary())
                     };
                     ui_widgets::pill(ui, &badge_text, color);
                 });
@@ -844,8 +926,8 @@ impl DesktopApp {
             if name == "ollama" {
                 ui.label(
                     RichText::new("Base URL")
-                        .size(10.5)
-                        .color(theme::TEXT_SECONDARY),
+                        .size(12.0)
+                        .color(theme::text_secondary()),
                 );
                 if let Some(form) = self.settings.forms.get_mut(name) {
                     ui.add(
@@ -857,8 +939,8 @@ impl DesktopApp {
             } else {
                 ui.label(
                     RichText::new("API key")
-                        .size(10.5)
-                        .color(theme::TEXT_SECONDARY),
+                        .size(12.0)
+                        .color(theme::text_secondary()),
                 );
                 let stored_mask = self
                     .settings
@@ -878,93 +960,80 @@ impl DesktopApp {
                             .hint_text(hint),
                     );
                 }
-            }
-
-            // Model field / picker
-            ui.label(
-                RichText::new("Model bawaan")
-                    .size(10.5)
-                    .color(theme::TEXT_SECONDARY),
-            );
-            if name == "opencode" {
-                let models: Vec<String> = status
-                    .as_ref()
-                    .map(|status| status.models.clone())
-                    .unwrap_or_default();
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new("Base URL (opsional)")
+                        .size(12.0)
+                        .color(theme::text_secondary()),
+                );
                 if let Some(form) = self.settings.forms.get_mut(name) {
                     ui.add(
-                        egui::TextEdit::singleline(&mut form.model_input)
+                        egui::TextEdit::singleline(&mut form.base_url)
                             .desired_width(f32::INFINITY)
-                            .hint_text("claude-haiku-5-5"),
+                            .hint_text(provider_default_base(name)),
                     );
                 }
-                if !models.is_empty() {
-                    let selected = self
-                        .settings
-                        .forms
-                        .get(name)
-                        .map(|form| form.model_input.clone())
-                        .unwrap_or_default();
-                    let mut choose: Option<String> = None;
-                    egui::ComboBox::from_id_salt("opencode-model-picker")
-                        .selected_text(if models.contains(&selected) {
-                            selected.clone()
-                        } else {
-                            "Pilih model dari daftar…".to_string()
-                        })
-                        .width(ui.available_width().min(520.0))
-                        .show_ui(ui, |ui| {
-                            for model in &models {
-                                if ui.selectable_label(selected == *model, model).clicked() {
-                                    choose = Some(model.clone());
-                                }
-                            }
-                        });
-                    if let Some(model) = choose {
-                        if let Some(form) = self.settings.forms.get_mut(name) {
-                            form.model_input = model;
-                        }
-                    }
-                } else if self.settings.providers_loading {
-                    ui.label(
-                        RichText::new("Memuat daftar model OpenCode Go…")
-                            .size(10.5)
-                            .color(theme::TEXT_TERTIARY),
-                    );
-                }
-            } else if name == "ollama" {
-                let models: Vec<String> = status
-                    .as_ref()
-                    .map(|status| status.models.clone())
-                    .filter(|models| !models.is_empty())
-                    .unwrap_or_else(|| vec!["llama3.2".to_string()]);
+                ui.label(
+                    RichText::new("Kosongkan untuk endpoint bawaan. Cocok untuk proxy atau server OpenAI-compatible.")
+                        .size(12.0)
+                        .color(theme::text_tertiary()),
+                );
+            }
+
+            // Model field + dropdown (when the provider returned a model list)
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("Model bawaan")
+                    .size(12.0)
+                    .color(theme::text_secondary()),
+            );
+            if let Some(form) = self.settings.forms.get_mut(name) {
+                let hint = match name {
+                    "ollama" => "llama3.2",
+                    other => provider_default(other),
+                };
+                ui.add(
+                    egui::TextEdit::singleline(&mut form.model_input)
+                        .desired_width(f32::INFINITY)
+                        .hint_text(hint),
+                );
+            }
+            let models: Vec<String> = status
+                .as_ref()
+                .map(|status| status.models.clone())
+                .unwrap_or_default();
+            if !models.is_empty() {
                 let selected = self
                     .settings
                     .forms
                     .get(name)
                     .map(|form| form.model_input.clone())
                     .unwrap_or_default();
-                let mut choose = selected.clone();
-                egui::ComboBox::from_id_salt("ollama-model-picker")
-                    .selected_text(if selected.is_empty() {
-                        "llama3.2".to_string()
-                    } else {
+                let mut choose: Option<String> = None;
+                egui::ComboBox::from_id_salt(("model-picker", name))
+                    .selected_text(if models.contains(&selected) {
                         selected.clone()
+                    } else {
+                        format!("Pilih model dari daftar ({} model)…", models.len())
                     })
-                    .width(ui.available_width().min(360.0))
+                    .width(ui.available_width().min(560.0))
                     .show_ui(ui, |ui| {
                         for model in &models {
-                            ui.selectable_value(&mut choose, model.clone(), model);
+                            if ui.selectable_label(selected == *model, model).clicked() {
+                                choose = Some(model.clone());
+                            }
                         }
                     });
-                if let Some(form) = self.settings.forms.get_mut(name) {
-                    form.model_input = choose;
+                if let Some(model) = choose {
+                    if let Some(form) = self.settings.forms.get_mut(name) {
+                        form.model_input = model;
+                    }
                 }
-            } else if let Some(form) = self.settings.forms.get_mut(name) {
-                ui.add(
-                    egui::TextEdit::singleline(&mut form.model_input)
-                        .desired_width(f32::INFINITY)
-                        .hint_text(provider_default(name)),
+            } else if self.settings.providers_loading {
+                ui.label(
+                    RichText::new("Memuat daftar model…")
+                        .size(12.0)
+                        .color(theme::text_tertiary()),
                 );
             }
             ui.add_space(4.0);
@@ -1008,8 +1077,8 @@ impl DesktopApp {
                         RichText::new(format!(
                             "Daftar model dimuat dari OpenCode Go ({model_count} model)."
                         ))
-                        .size(10.5)
-                        .color(theme::TEXT_TERTIARY),
+                        .size(12.0)
+                        .color(theme::text_tertiary()),
                     );
                 }
             }
@@ -1063,6 +1132,7 @@ impl DesktopApp {
             if !key.is_empty() && !masked {
                 config.insert("api_key".to_string(), serde_json::json!(key));
             }
+            config.insert("base_url".to_string(), serde_json::json!(base_url.trim()));
             config.insert("default_model".to_string(), serde_json::json!(model));
             config.insert("enabled".to_string(), serde_json::json!(true));
             patch.insert(name.to_string(), serde_json::Value::Object(config));
@@ -1099,12 +1169,12 @@ impl DesktopApp {
                     });
                 }
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Prompt Kustom").strong().size(17.0));
+                    ui.label(RichText::new("Prompt Kustom").strong().size(21.0));
                     ui.add(
                         egui::Label::new(
                             RichText::new("Setiap prompt menjadi satu aksi di popup. Gunakan {content} untuk teks yang disorot, {target_lang} untuk bahasa tujuan, dan {user_prompt} untuk input bebas.")
-                                .size(11.5)
-                                .color(theme::TEXT_TERTIARY),
+                                .size(13.0)
+                                .color(theme::text_tertiary()),
                         )
                         .wrap(),
                     );
@@ -1115,7 +1185,7 @@ impl DesktopApp {
 
         let prompts = self.settings.prompts.clone();
         if prompts.is_empty() {
-            ui.label(RichText::new("Belum ada custom prompt.").color(theme::TEXT_TERTIARY));
+            ui.label(RichText::new("Belum ada custom prompt.").color(theme::text_tertiary()));
             return;
         }
         let mut edit_id: Option<String> = None;
@@ -1125,7 +1195,7 @@ impl DesktopApp {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&prompt.icon).size(16.0));
                     ui.vertical(|ui| {
-                        ui.label(RichText::new(&prompt.name).strong().size(12.5));
+                        ui.label(RichText::new(&prompt.name).strong().size(13.5));
                         ui.add(
                             egui::Label::new(
                                 RichText::new(if prompt.description.trim().is_empty() {
@@ -1133,17 +1203,17 @@ impl DesktopApp {
                                 } else {
                                     prompt.description.clone()
                                 })
-                                .size(10.5)
-                                .color(theme::TEXT_TERTIARY),
+                                .size(12.0)
+                                .color(theme::text_tertiary()),
                             )
                             .truncate(),
                         );
                         ui.horizontal(|ui| {
                             for kind in &prompt.content_types {
-                                ui_widgets::pill(ui, kind, theme::TEXT_TERTIARY);
+                                ui_widgets::pill(ui, kind, theme::text_tertiary());
                             }
                             if prompt.needs_vision {
-                                ui_widgets::pill(ui, "vision", theme::ACCENT);
+                                ui_widgets::pill(ui, "vision", theme::accent());
                             }
                         });
                     });
@@ -1187,19 +1257,19 @@ impl DesktopApp {
     }
 
     fn draw_history(&mut self, ui: &mut Ui, ctx: &egui::Context) {
-        ui.label(RichText::new("Riwayat").strong().size(17.0));
+        ui.label(RichText::new("Riwayat").strong().size(21.0));
         ui.label(
             RichText::new("Semua interaksi tersimpan lokal dan bisa dicari.")
-                .size(11.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(13.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(8.0);
 
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("Simpan riwayat")
-                    .size(11.5)
-                    .color(theme::TEXT_SECONDARY),
+                    .size(13.0)
+                    .color(theme::text_secondary()),
             );
             let mut days = self.settings.settings.history_retention_days;
             let selected = match days {
@@ -1262,8 +1332,8 @@ impl DesktopApp {
         }
         ui.label(
             RichText::new("Berlaku saat keluar lewat menu tray.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
         if ui.button("Hapus pratinjau layar").clicked() {
             match self.core.history.clear_thumbs() {
@@ -1318,7 +1388,7 @@ impl DesktopApp {
                         format!(" · {} terpilih", self.settings.history_selected.len())
                     }
                 ),
-                theme::TEXT_TERTIARY,
+                theme::text_tertiary(),
             );
         });
         ui.horizontal(|ui| {
@@ -1372,7 +1442,7 @@ impl DesktopApp {
             }
         });
         if let Some(error) = &self.settings.history_error {
-            ui.label(RichText::new(error).size(11.0).color(theme::DANGER));
+            ui.label(RichText::new(error).size(12.5).color(theme::danger()));
         }
 
         ui.separator();
@@ -1384,8 +1454,8 @@ impl DesktopApp {
                 } else {
                     "Tidak ada hasil."
                 })
-                .size(12.0)
-                .color(theme::TEXT_TERTIARY),
+                .size(13.0)
+                .color(theme::text_tertiary()),
             );
         }
         let mut view_id: Option<i64> = None;
@@ -1408,7 +1478,7 @@ impl DesktopApp {
                             }
                             ui.label(RichText::new(icon).size(15.0));
                             ui.vertical(|ui| {
-                                ui.label(RichText::new(name).strong().size(12.0));
+                                ui.label(RichText::new(name).strong().size(13.0));
                                 ui.add(
                                     egui::Label::new(
                                         RichText::new(
@@ -1417,8 +1487,8 @@ impl DesktopApp {
                                                 .take(90)
                                                 .collect::<String>(),
                                         )
-                                        .size(10.5)
-                                        .color(theme::TEXT_TERTIARY),
+                                        .size(12.0)
+                                        .color(theme::text_tertiary()),
                                     )
                                     .truncate(),
                                 );
@@ -1432,8 +1502,8 @@ impl DesktopApp {
                                             .collect::<String>(),
                                         item.provider
                                     ))
-                                    .size(10.0)
-                                    .color(theme::TEXT_TERTIARY),
+                                    .size(11.5)
+                                    .color(theme::text_tertiary()),
                                 );
                             });
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1468,17 +1538,17 @@ impl DesktopApp {
     }
 
     fn draw_about(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Tentang").strong().size(17.0));
+        ui.label(RichText::new("Tentang").strong().size(21.0));
         ui.label(
             RichText::new("AI assistant ringan untuk Windows, ditulis dalam Rust.")
-                .size(11.5)
-                .color(theme::TEXT_TERTIARY),
+                .size(13.0)
+                .color(theme::text_tertiary()),
         );
         ui.add_space(10.0);
         theme::card_frame().show(ui, |ui| {
             ui.horizontal(|ui| {
                 egui::Frame::new()
-                    .fill(theme::RAISED)
+                    .fill(theme::raised())
                     .corner_radius(12)
                     .inner_margin(10)
                     .show(ui, |ui| {
@@ -1491,13 +1561,13 @@ impl DesktopApp {
                             "Versi {} · Rust + egui (native UI) · GPL-3.0-or-later",
                             env!("CARGO_PKG_VERSION")
                         ))
-                        .size(11.0)
-                        .color(theme::TEXT_TERTIARY),
+                        .size(12.5)
+                        .color(theme::text_tertiary()),
                     );
                     ui.label(
                         RichText::new("Tanpa WebView/JavaScript. Riwayat dan pengaturan tersimpan lokal; konten hanya dikirim ke provider saat kamu memilih aksi.")
-                            .size(11.0)
-                            .color(theme::TEXT_SECONDARY),
+                            .size(12.5)
+                            .color(theme::text_secondary()),
                     );
                 });
             });
@@ -1518,30 +1588,90 @@ impl DesktopApp {
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
+            let label = if self.settings.update_busy {
+                "Memeriksa…"
+            } else {
+                "Periksa pembaruan"
+            };
             if ui
-                .add_enabled(
-                    !self.settings.update_busy,
-                    egui::Button::new("Periksa pembaruan"),
-                )
+                .add_enabled(!self.settings.update_busy, egui::Button::new(label))
                 .clicked()
             {
                 self.settings.update_busy = true;
+                self.settings.update_progress = None;
+                self.settings.update_available = None;
                 self.settings.update_status = "Memeriksa pembaruan…".to_string();
                 crate::update::spawn_check();
             }
             ui.label(
                 RichText::new(&self.settings.update_status)
-                    .size(10.5)
-                    .color(theme::TEXT_TERTIARY),
+                    .size(12.5)
+                    .color(theme::text_tertiary()),
             );
         });
-        if let Some(progress) = self.settings.update_progress {
-            ui.add(egui::ProgressBar::new(progress).desired_width(260.0));
+        if let Some(info) = self.settings.update_available.clone() {
+            ui.add_space(6.0);
+            theme::card_frame().show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.label(
+                    RichText::new(format!("Pembaruan v{} tersedia", info.version))
+                        .strong()
+                        .size(15.0),
+                );
+                if info.notes.is_empty() {
+                    ui.label(
+                        RichText::new("Tidak ada catatan rilis.")
+                            .size(12.5)
+                            .color(theme::text_tertiary()),
+                    );
+                } else {
+                    egui::ScrollArea::vertical()
+                        .id_salt("update-notes")
+                        .max_height(120.0)
+                        .show(ui, |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(&info.notes)
+                                        .size(12.5)
+                                        .color(theme::text_secondary()),
+                                )
+                                .wrap(),
+                            );
+                        });
+                }
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !self.settings.update_busy,
+                            theme::accent_button("Unduh & Pasang"),
+                        )
+                        .clicked()
+                    {
+                        self.settings.update_busy = true;
+                        self.settings.update_progress = Some(0.0);
+                        self.settings.update_status = format!("Mengunduh v{}…", info.version);
+                        crate::update::spawn_install(info.clone());
+                    }
+                    if ui
+                        .add_enabled(!self.settings.update_busy, egui::Button::new("Nanti"))
+                        .clicked()
+                    {
+                        self.settings.update_available = None;
+                        self.settings.update_status = "Pembaruan ditunda.".to_string();
+                    }
+                });
+            });
         }
+        if let Some(progress) = self.settings.update_progress {
+            ui.add_space(4.0);
+            ui.add(egui::ProgressBar::new(progress).desired_width(320.0));
+        }
+        ui.add_space(4.0);
         ui.label(
-            RichText::new("Pembaruan diunduh dari GitHub Releases dan diverifikasi dengan kunci publik minisign aplikasi sebelum dipasang.")
-                .size(10.5)
-                .color(theme::TEXT_TERTIARY),
+            RichText::new("Pembaruan diunduh dari GitHub Releases dan diverifikasi dengan kunci publik minisign aplikasi. Aplikasi akan ditutup saat pemasangan dimulai.")
+                .size(12.0)
+                .color(theme::text_tertiary()),
         );
     }
 
@@ -1616,22 +1746,22 @@ impl DesktopApp {
             .default_width(520.0)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(RichText::new("ID (huruf kecil, angka, - _)").size(10.5));
+                ui.label(RichText::new("ID (huruf kecil, angka, - _)").size(12.0));
                 ui.add_enabled(
                     modal.editing_id.is_none(),
                     egui::TextEdit::singleline(&mut modal.id)
                         .hint_text("mis. ringkas_rapi")
                         .desired_width(f32::INFINITY),
                 );
-                ui.label(RichText::new("Nama aksi").size(10.5));
+                ui.label(RichText::new("Nama aksi").size(12.0));
                 ui.add(egui::TextEdit::singleline(&mut modal.name).desired_width(f32::INFINITY));
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Ikon").size(10.5));
+                        ui.label(RichText::new("Ikon").size(12.0));
                         ui.add_sized([60.0, 28.0], egui::TextEdit::singleline(&mut modal.icon));
                     });
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Deskripsi singkat").size(10.5));
+                        ui.label(RichText::new("Deskripsi singkat").size(12.0));
                         ui.add(
                             egui::TextEdit::singleline(&mut modal.description)
                                 .hint_text("Tampil di bawah nama aksi")
@@ -1639,7 +1769,7 @@ impl DesktopApp {
                         );
                     });
                 });
-                ui.label(RichText::new("Template prompt").size(10.5));
+                ui.label(RichText::new("Template prompt").size(12.0));
                 ui.add(
                     egui::TextEdit::multiline(&mut modal.template)
                         .desired_rows(5)
@@ -1651,8 +1781,8 @@ impl DesktopApp {
                 {
                     ui.label(
                         RichText::new("Template teks/layar harus mengandung {content}.")
-                            .size(10.5)
-                            .color(theme::DANGER),
+                            .size(12.0)
+                            .color(theme::danger()),
                     );
                 }
                 ui.horizontal(|ui| {
@@ -1663,7 +1793,7 @@ impl DesktopApp {
                 });
                 ui.checkbox(&mut modal.needs_vision, "Butuh gambar (vision)");
                 if let Some(error) = &modal.error {
-                    ui.label(RichText::new(error).size(11.0).color(theme::DANGER));
+                    ui.label(RichText::new(error).size(12.5).color(theme::danger()));
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -1791,6 +1921,8 @@ impl DesktopApp {
         let mut close = false;
         let mut copy = false;
         let mut export = false;
+        let mut rerun = false;
+        let can_rerun = detail.source != "screen" && !detail.content.trim().is_empty();
         egui::Window::new(format!("{icon} {name}"))
             .collapsible(false)
             .resizable(true)
@@ -1799,11 +1931,11 @@ impl DesktopApp {
             .show(ctx, |ui| {
                 ui.label(
                     RichText::new(format!("{} · {}", detail.provider, detail.model))
-                        .size(10.5)
-                        .color(theme::TEXT_TERTIARY),
+                        .size(12.0)
+                        .color(theme::text_tertiary()),
                 );
                 ui.separator();
-                ui.label(RichText::new("Input:").strong().size(11.0));
+                ui.label(RichText::new("Input:").strong().size(12.5));
                 egui::ScrollArea::vertical()
                     .id_salt("history-input")
                     .max_height(64.0)
@@ -1811,8 +1943,8 @@ impl DesktopApp {
                         ui.add(
                             egui::Label::new(
                                 RichText::new(&detail.content)
-                                    .size(11.0)
-                                    .color(theme::TEXT_SECONDARY),
+                                    .size(12.5)
+                                    .color(theme::text_secondary()),
                             )
                             .selectable(true),
                         );
@@ -1822,22 +1954,22 @@ impl DesktopApp {
                         if !detail.app.is_empty() {
                             ui.label(
                                 RichText::new(format!("Aplikasi: {}", detail.app))
-                                    .size(10.5)
-                                    .color(theme::TEXT_TERTIARY),
+                                    .size(12.0)
+                                    .color(theme::text_tertiary()),
                             );
                         }
                         if !detail.title.is_empty() {
                             ui.label(
                                 RichText::new(format!("Jendela: {}", detail.title))
-                                    .size(10.5)
-                                    .color(theme::TEXT_TERTIARY),
+                                    .size(12.0)
+                                    .color(theme::text_tertiary()),
                             );
                         }
                         if !detail.url.is_empty() {
                             ui.label(
                                 RichText::new(format!("URL: {}", detail.url))
-                                    .size(10.5)
-                                    .color(theme::TEXT_TERTIARY),
+                                    .size(12.0)
+                                    .color(theme::text_tertiary()),
                             );
                         }
                     });
@@ -1855,6 +1987,9 @@ impl DesktopApp {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
+                    if ui.add_enabled(can_rerun, egui::Button::new("Jalankan ulang")).clicked() {
+                        rerun = true;
+                    }
                     if ui.button("Salin").clicked() {
                         copy = true;
                     }
@@ -1865,8 +2000,43 @@ impl DesktopApp {
                         close = true;
                     }
                 });
+                if detail.source == "screen" {
+                    ui.label(
+                        RichText::new("Aksi layar perlu capture ulang; riwayat tidak menyimpan konteks layar lengkap.")
+                            .size(12.0)
+                            .color(theme::text_tertiary()),
+                    );
+                }
             });
         if close {
+            self.settings.history_detail = None;
+        }
+        if rerun {
+            let (name, icon) = self
+                .core
+                .prompts()
+                .into_iter()
+                .find(|prompt| prompt.id == detail.action_id)
+                .map(|prompt| (prompt.name, prompt.icon))
+                .unwrap_or_else(|| {
+                    let (icon, name) = action_meta(&detail.action_id);
+                    (name.to_string(), icon.to_string())
+                });
+            self.settings.pending_rerun = Some((
+                shortcut_core::actions::RunRequest {
+                    action_id: detail.action_id.clone(),
+                    content: detail.content.clone(),
+                    image_base64: None,
+                    image_mime_type: None,
+                    target_lang: None,
+                    user_prompt: None,
+                    provider: None,
+                    model: None,
+                    screen: None,
+                },
+                name,
+                icon,
+            ));
             self.settings.history_detail = None;
         }
         if copy {
@@ -1905,7 +2075,7 @@ impl DesktopApp {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.add(egui::Label::new(RichText::new(&message).size(12.0)).wrap());
+                ui.add(egui::Label::new(RichText::new(&message).size(13.0)).wrap());
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.button("Batal").clicked() {

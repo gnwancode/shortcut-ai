@@ -97,6 +97,8 @@ pub struct ResultState {
     pub target_hwnd: isize,
     pub auto_paste: bool,
     pub is_screen: bool,
+    /// Temporarily hidden while the screen capsule is taking its screenshot.
+    pub capture_hidden: bool,
 }
 
 impl Default for ResultState {
@@ -132,6 +134,7 @@ impl Default for ResultState {
             target_hwnd: 0,
             auto_paste: false,
             is_screen: false,
+            capture_hidden: false,
         }
     }
 }
@@ -330,15 +333,14 @@ impl DesktopApp {
                         shortcut_context::foreground::window_info(self.last_target_hwnd)
                     {
                         if target.pid != std::process::id() {
-                            self.start_screen_capture(target, settings);
-                            ctx.request_repaint();
+                            self.start_screen_capture(ctx, target, settings);
                             return;
                         }
                     }
                 }
                 return;
             }
-            self.start_screen_capture(info, settings);
+            self.start_screen_capture(ctx, info, settings);
         } else {
             self.screen.open = true;
             self.screen.needs_place = true;
@@ -350,13 +352,24 @@ impl DesktopApp {
 
     fn start_screen_capture(
         &mut self,
+        ctx: &egui::Context,
         info: WindowInfo,
         settings: shortcut_core::config::Settings,
     ) {
         self.screen.generation += 1;
         let generation = self.screen.generation;
         tracing::info!(generation, hwnd = info.hwnd, app = %info.app, "screen capture started");
-        self.screen.open = true;
+
+        // Hide every Shortcut AI window while the target is captured. The
+        // capsule is shown only after ScreenReady/Denied/Error arrives, so it
+        // can never cover the window it is supposed to read.
+        self.screen.open = false;
+        self.popup.open = false;
+        if self.result.open {
+            self.result.capture_hidden = true;
+        }
+        ctx.request_repaint();
+
         self.screen.needs_place = true;
         self.screen.target_hwnd = info.hwnd;
         self.screen.phase = ScreenPhase::Loading {
@@ -373,11 +386,10 @@ impl DesktopApp {
         self.screen.pending_action = None;
         self.screen.status_message = None;
         self.screen.capture_excluded = false;
-        self.popup.open = false;
         crate::capture::spawn_capture(generation, info.hwnd, info, settings);
     }
 
-    pub fn retry_screen(&mut self) {
+    pub fn retry_screen(&mut self, ctx: &egui::Context) {
         let hwnd = self.screen.target_hwnd;
         if hwnd == 0 {
             self.screen.phase =
@@ -387,7 +399,7 @@ impl DesktopApp {
         match shortcut_context::foreground::window_info(hwnd) {
             Some(info) if info.pid != std::process::id() => {
                 let settings = self.core.config.settings();
-                self.start_screen_capture(info, settings);
+                self.start_screen_capture(ctx, info, settings);
             }
             _ => {
                 self.screen.phase =
@@ -434,6 +446,21 @@ impl DesktopApp {
         let hotkeys_changed = before.hotkey != after.hotkey
             || before.screen_hotkey != after.screen_hotkey
             || before.screen_enabled != after.screen_enabled;
+        if before.autostart != after.autostart {
+            if let Err(error) = crate::platform::set_autostart(after.autostart) {
+                let _ = self
+                    .core
+                    .update_settings(json!({ "autostart": before.autostart }));
+                self.settings.reload(&self.core);
+                return Err(format!("Gagal mengatur autostart: {error}"));
+            }
+        }
+        if before.theme != after.theme {
+            if let Some(ctx) = &self.ctx {
+                theme::apply(ctx, &after.theme);
+                ctx.request_repaint();
+            }
+        }
         if hotkeys_changed {
             if let Err(err) =
                 self.register_hotkeys(&after.hotkey, &after.screen_hotkey, after.screen_enabled)
@@ -596,6 +623,7 @@ impl DesktopApp {
         self.screen.open = false;
         let settings = self.core.config.settings();
         self.result.open = true;
+        self.result.capture_hidden = false;
         self.result.needs_place = true;
         self.result.action_id = request.action_id.clone();
         self.result.action_name = action_name;
@@ -983,6 +1011,26 @@ pub fn place_near_cursor(
     let ppp = ctx.pixels_per_point().max(1.0);
     let (cursor_x, cursor_y) = crate::platform::cursor_position();
     let (left, top, right, bottom) = crate::platform::work_area_at(cursor_x, cursor_y);
+    place_in_work_area(
+        cursor_x, cursor_y, left, top, right, bottom, ppp, width, height, offset_y,
+    )
+}
+
+/// Pure placement math (physical work-area pixels in, logical points out) so
+/// multi-monitor / DPI behavior can be unit tested without a real desktop.
+#[allow(clippy::too_many_arguments)]
+pub fn place_in_work_area(
+    cursor_x: i32,
+    cursor_y: i32,
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+    ppp: f32,
+    width: f32,
+    height: f32,
+    offset_y: f32,
+) -> egui::Pos2 {
     let to_points = |value: i32| value as f32 / ppp;
     let cx = to_points(cursor_x);
     let cy = to_points(cursor_y);
@@ -1040,6 +1088,14 @@ impl DesktopApp {
                     self.popup.loading = false;
                     self.toast(format!("Clipboard gagal dibaca: {message}"), true);
                 }
+                AppEvent::ScreenCaptured { generation } => {
+                    // Show the loading capsule only after the screenshot was
+                    // taken, so the window never covers the capture target.
+                    if generation == self.screen.generation {
+                        self.screen.open = true;
+                        self.screen.needs_place = true;
+                    }
+                }
                 AppEvent::ScreenReady {
                     generation,
                     hwnd,
@@ -1049,8 +1105,11 @@ impl DesktopApp {
                     if generation != self.screen.generation {
                         continue;
                     }
+                    self.result.capture_hidden = false;
                     self.last_target_hwnd = hwnd;
                     self.screen.target_hwnd = hwnd;
+                    self.screen.open = true;
+                    self.screen.needs_place = true;
                     self.screen.thumb_texture = capture
                         .thumb_jpeg
                         .as_deref()
@@ -1068,8 +1127,11 @@ impl DesktopApp {
                     if generation != self.screen.generation {
                         continue;
                     }
+                    self.result.capture_hidden = false;
                     self.last_target_hwnd = hwnd;
                     self.screen.target_hwnd = hwnd;
+                    self.screen.open = true;
+                    self.screen.needs_place = true;
                     self.screen.capture = None;
                     self.screen.phase = ScreenPhase::Denied { app, app_name };
                 }
@@ -1082,8 +1144,11 @@ impl DesktopApp {
                     if generation != self.screen.generation {
                         continue;
                     }
+                    self.result.capture_hidden = false;
                     self.last_target_hwnd = hwnd;
                     self.screen.target_hwnd = hwnd;
+                    self.screen.open = true;
+                    self.screen.needs_place = true;
                     self.screen.capture = None;
                     self.screen.phase = ScreenPhase::Error(message);
                 }
@@ -1178,6 +1243,29 @@ impl DesktopApp {
                         return;
                     }
                 }
+                AppEvent::UpdateChecked(result) => {
+                    self.settings.update_busy = false;
+                    self.settings.update_progress = None;
+                    match result {
+                        Ok(Some(info)) => {
+                            self.settings.update_status =
+                                format!("Versi {} tersedia.", info.version);
+                            self.settings.update_available = Some(info);
+                        }
+                        Ok(None) => {
+                            self.settings.update_available = None;
+                            self.settings.update_status = format!(
+                                "Kamu sudah memakai versi terbaru ({}).",
+                                env!("CARGO_PKG_VERSION")
+                            );
+                        }
+                        Err(error) => {
+                            self.settings.update_available = None;
+                            self.settings.update_status =
+                                format!("Gagal memeriksa pembaruan: {error}");
+                        }
+                    }
+                }
             }
         }
     }
@@ -1187,6 +1275,14 @@ impl DesktopApp {
             let _ = self.core.history.clear_all();
         }
         ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+
+    /// Whether any native child viewport should currently be on screen.
+    fn has_visible_window(&self) -> bool {
+        self.settings.open
+            || self.popup.open
+            || self.screen.open
+            || (self.result.open && !self.result.capture_hidden)
     }
 
     fn tick(&mut self, ctx: &egui::Context) {
@@ -1199,8 +1295,7 @@ impl DesktopApp {
                 ctx.request_repaint_after(toast.expires.saturating_duration_since(Instant::now()));
             }
         }
-        let any_visible =
-            self.settings.open || self.popup.open || self.result.open || self.screen.open;
+        let any_visible = self.has_visible_window();
         // Immediate viewports can only be created during a full egui pass. The
         // hidden 1x1 root briefly exposes itself when there is no child window
         // yet, then hides again as soon as the child has been rendered.
@@ -1226,17 +1321,18 @@ impl DesktopApp {
         if self.settings.open {
             let mut builder = egui::ViewportBuilder::default()
                 .with_title("Shortcut AI — Pengaturan")
-                .with_inner_size([900.0, 650.0])
-                .with_min_inner_size([760.0, 520.0])
+                .with_inner_size([980.0, 700.0])
+                .with_min_inner_size([840.0, 580.0])
                 .with_decorations(false)
                 .with_resizable(true)
                 .with_active(true)
                 .with_icon(self.icon.clone());
             if self.settings.needs_place {
-                let (left, top, right, bottom) = crate::platform::work_area_at(0, 0);
+                let (cursor_x, cursor_y) = crate::platform::cursor_position();
+                let (left, top, right, bottom) = crate::platform::work_area_at(cursor_x, cursor_y);
                 let ppp = ctx.pixels_per_point().max(1.0);
-                let center_x = ((left + right) as f32 / 2.0) / ppp - 450.0;
-                let center_y = ((top + bottom) as f32 / 2.0) / ppp - 325.0;
+                let center_x = ((left + right) as f32 / 2.0) / ppp - 490.0;
+                let center_y = ((top + bottom) as f32 / 2.0) / ppp - 350.0;
                 builder = builder.with_position(egui::pos2(center_x.max(20.0), center_y.max(20.0)));
                 self.settings.needs_place = false;
             }
@@ -1261,7 +1357,7 @@ impl DesktopApp {
         if self.popup.open {
             let mut builder = egui::ViewportBuilder::default()
                 .with_title("Shortcut AI")
-                .with_inner_size([340.0, 480.0])
+                .with_inner_size([380.0, 520.0])
                 .with_resizable(false)
                 .with_decorations(false)
                 .with_always_on_top()
@@ -1269,7 +1365,7 @@ impl DesktopApp {
                 .with_active(true)
                 .with_icon(self.icon.clone());
             if self.popup.needs_place {
-                let pos = place_near_cursor(ctx, 340.0, 480.0, 12.0);
+                let pos = place_near_cursor(ctx, 380.0, 520.0, 14.0);
                 builder = builder.with_position(pos);
                 self.popup.needs_place = false;
             }
@@ -1285,7 +1381,7 @@ impl DesktopApp {
             );
         }
 
-        if self.result.open {
+        if self.result.open && !self.result.capture_hidden {
             let level = if self.result.pinned {
                 WindowLevel::AlwaysOnTop
             } else {
@@ -1293,8 +1389,8 @@ impl DesktopApp {
             };
             let mut builder = egui::ViewportBuilder::default()
                 .with_title("Shortcut AI — Hasil")
-                .with_inner_size([540.0, 470.0])
-                .with_min_inner_size([340.0, 320.0])
+                .with_inner_size([580.0, 540.0])
+                .with_min_inner_size([380.0, 360.0])
                 .with_decorations(false)
                 .with_resizable(true)
                 .with_window_level(level)
@@ -1302,7 +1398,7 @@ impl DesktopApp {
                 .with_active(true)
                 .with_icon(self.icon.clone());
             if self.result.needs_place {
-                let pos = place_near_cursor(ctx, 540.0, 470.0, 18.0);
+                let pos = place_near_cursor(ctx, 580.0, 540.0, 18.0);
                 builder = builder.with_position(pos);
                 self.result.needs_place = false;
             }
@@ -1324,8 +1420,8 @@ impl DesktopApp {
         if self.screen.open {
             let mut builder = egui::ViewportBuilder::default()
                 .with_title("Shortcut AI — Layar")
-                .with_inner_size([360.0, 600.0])
-                .with_min_inner_size([320.0, 540.0])
+                .with_inner_size([400.0, 660.0])
+                .with_min_inner_size([360.0, 580.0])
                 .with_decorations(false)
                 .with_resizable(true)
                 .with_always_on_top()
@@ -1333,7 +1429,7 @@ impl DesktopApp {
                 .with_active(true)
                 .with_icon(self.icon.clone());
             if self.screen.needs_place {
-                let pos = place_near_cursor(ctx, 360.0, 600.0, 14.0);
+                let pos = place_near_cursor(ctx, 400.0, 660.0, 14.0);
                 builder = builder.with_position(pos);
                 self.screen.needs_place = false;
             }
@@ -1357,7 +1453,25 @@ impl eframe::App for DesktopApp {
             self.ctx = Some(ctx.clone());
             events::set_ui_ctx(ctx.clone());
         }
+        if self.core.config.settings().theme == "system" && theme::system_scheme_changed(ctx) {
+            theme::apply(ctx, "system");
+            ctx.request_repaint();
+        }
         self.process_events(ctx);
+        if let Some((request, action_name, action_icon)) = self.settings.pending_rerun.take() {
+            self.settings.open = false;
+            self.settings.history_detail = None;
+            self.start_action(
+                ctx,
+                request,
+                action_name,
+                action_icon,
+                String::new(),
+                shortcut_core::RunExtras::default(),
+                0,
+                false,
+            );
+        }
         self.tick(ctx);
     }
 
@@ -1368,8 +1482,7 @@ impl eframe::App for DesktopApp {
             events::set_ui_ctx(ctx.clone());
         }
         self.draw_viewports(&ctx);
-        let any_visible =
-            self.settings.open || self.popup.open || self.result.open || self.screen.open;
+        let any_visible = self.has_visible_window();
         self.children_present = any_visible;
         if self.root_exposed {
             tracing::info!(any_visible, "root ui pass complete; hiding root viewport");
@@ -1379,12 +1492,45 @@ impl eframe::App for DesktopApp {
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        theme::BG.to_normalized_gamma_f32()
+        theme::bg().to_normalized_gamma_f32()
     }
 
     fn on_exit(&mut self) {
         if self.core.config.settings().clear_history_on_exit {
             let _ = self.core.history.clear_all();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::place_in_work_area;
+
+    #[test]
+    fn popup_flips_above_and_clamps_inside_work_area() {
+        // 1366x768 monitor, cursor near bottom right
+        let pos = place_in_work_area(1350, 740, 0, 0, 1366, 728, 1.0, 380.0, 520.0, 14.0);
+        assert!(pos.x >= 8.0);
+        assert!(pos.x + 380.0 <= 1366.0 - 8.0 + 0.01);
+        assert!(pos.y >= 8.0);
+        assert!(pos.y + 520.0 <= 768.0);
+        assert!(pos.y < 740.0, "window must flip above a bottom-edge cursor");
+    }
+
+    #[test]
+    fn popup_respects_secondary_monitor_origin_and_scaling() {
+        // Secondary monitor left of the primary has negative coordinates; 150% DPI.
+        let pos = place_in_work_area(-200, 100, -1920, 0, 0, 1040, 1.5, 380.0, 520.0, 14.0);
+        assert!(pos.x >= -1920.0 / 1.5 + 8.0);
+        assert!(pos.x + 380.0 <= 8.0);
+        assert!(pos.y >= 8.0);
+        assert!(pos.y + 520.0 <= 1040.0 / 1.5);
+    }
+
+    #[test]
+    fn popup_clamps_when_larger_than_work_area() {
+        let pos = place_in_work_area(200, 200, 0, 0, 320, 240, 1.0, 380.0, 520.0, 14.0);
+        assert_eq!(pos.x, 8.0);
+        assert_eq!(pos.y, 8.0);
     }
 }

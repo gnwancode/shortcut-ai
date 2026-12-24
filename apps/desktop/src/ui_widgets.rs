@@ -11,19 +11,19 @@ pub enum LangAction {
 
 pub fn title_bar(ui: &mut Ui, title: impl Into<String>, right: impl FnOnce(&mut Ui)) {
     egui::Frame::new()
-        .fill(theme::ELEVATED)
-        .inner_margin(egui::Margin::symmetric(12, 0))
+        .fill(theme::elevated())
+        .inner_margin(egui::Margin::symmetric(14, 0))
         .show(ui, |ui| {
             ui.allocate_ui_with_layout(
-                egui::vec2(ui.available_width(), 40.0),
+                egui::vec2(ui.available_width(), 44.0),
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     let label = ui.add(
                         egui::Label::new(
                             RichText::new(title.into())
                                 .strong()
-                                .size(12.5)
-                                .color(theme::TEXT),
+                                .size(14.5)
+                                .color(theme::text()),
                         )
                         .sense(Sense::click_and_drag()),
                     );
@@ -42,7 +42,7 @@ pub fn title_bar(ui: &mut Ui, title: impl Into<String>, right: impl FnOnce(&mut 
 pub fn close_button(ui: &mut Ui) {
     if ui
         .add(
-            egui::Button::new(RichText::new("✕").size(12.0).color(theme::TEXT_SECONDARY))
+            egui::Button::new(RichText::new("✕").size(15.0).color(theme::text_secondary()))
                 .fill(Color32::TRANSPARENT)
                 .stroke(egui::Stroke::NONE),
         )
@@ -58,7 +58,7 @@ pub fn language_picker(ui: &mut Ui) -> LangAction {
     ui.horizontal(|ui| {
         if ui
             .add(
-                egui::Button::new(RichText::new("←").color(theme::TEXT_SECONDARY))
+                egui::Button::new(RichText::new("←").color(theme::text_secondary()))
                     .fill(Color32::TRANSPARENT),
             )
             .clicked()
@@ -68,8 +68,8 @@ pub fn language_picker(ui: &mut Ui) -> LangAction {
         ui.label(
             RichText::new("Pilih bahasa tujuan")
                 .strong()
-                .size(12.5)
-                .color(theme::TEXT),
+                .size(14.5)
+                .color(theme::text()),
         );
     });
     ui.separator();
@@ -81,9 +81,9 @@ pub fn language_picker(ui: &mut Ui) -> LangAction {
                 for (index, (code, label)) in shortcut_core::prompts::LANGUAGES.iter().enumerate() {
                     if ui
                         .add_sized(
-                            [ui.available_width() / 2.0 - 12.0, 30.0],
-                            egui::Button::new(RichText::new(*label).color(theme::TEXT))
-                                .fill(theme::RAISED),
+                            [ui.available_width() / 2.0 - 8.0, 38.0],
+                            egui::Button::new(RichText::new(*label).color(theme::text()))
+                                .fill(theme::raised()),
                         )
                         .clicked()
                     {
@@ -111,7 +111,7 @@ pub fn show_texture(
     let size = size * scale;
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     let painter = ui.painter();
-    painter.rect_filled(rect, corner, theme::INSET);
+    painter.rect_filled(rect, corner, theme::inset());
     painter.image(
         texture.id(),
         rect,
@@ -126,9 +126,9 @@ pub fn toast_overlay(ui: &mut Ui, toast: &Option<Toast>) {
         return;
     };
     let color = if toast.error {
-        theme::DANGER
+        theme::danger()
     } else {
-        theme::ACCENT_HOVER
+        theme::accent_hover()
     };
     egui::Area::new(Id::unique("shortcut-toast"))
         .order(egui::Order::Foreground)
@@ -136,24 +136,24 @@ pub fn toast_overlay(ui: &mut Ui, toast: &Option<Toast>) {
         .interactable(false)
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
-                .fill(theme::RAISED)
-                .stroke(egui::Stroke::new(1.0, theme::BORDER_STRONG))
+                .fill(theme::raised())
+                .stroke(egui::Stroke::new(1.0, theme::border_strong()))
                 .corner_radius(255)
                 .inner_margin(egui::Margin::symmetric(14, 8))
                 .show(ui, |ui| {
-                    ui.label(RichText::new(&toast.message).size(11.5).color(color));
+                    ui.label(RichText::new(&toast.message).size(13.0).color(color));
                 });
         });
 }
 
 pub fn pill(ui: &mut Ui, text: &str, color: Color32) {
     egui::Frame::new()
-        .fill(theme::RAISED)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER))
+        .fill(theme::raised())
+        .stroke(egui::Stroke::new(1.0, theme::border()))
         .corner_radius(255)
         .inner_margin(egui::Margin::symmetric(8, 2))
         .show(ui, |ui| {
-            ui.label(RichText::new(text).size(10.5).color(color));
+            ui.label(RichText::new(text).size(12.0).color(color));
         });
 }
 

@@ -70,15 +70,25 @@ pub struct History {
     fts: bool,
 }
 
+const SQLITE_PLAINTEXT_HEADER: &[u8; 16] = b"SQLite format 3\0";
+
 impl History {
+    /// Open (and automatically encrypt/migrate) the history database using the
+    /// per-user key stored in the credential vault.
     pub fn open(path: &Path) -> Result<Self> {
+        let key = secret::database_key().map_err(crate::error::Error::msg)?;
+        Self::open_with_key(path, &key)
+    }
+
+    /// Open the encrypted database with an explicit raw hex key. Used by tests
+    /// and by the migration path.
+    pub fn open_with_key(path: &Path, key: &str) -> Result<Self> {
+        validate_key(key)?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let conn = Connection::open(path)?;
-        conn.busy_timeout(Duration::from_secs(5))?;
-        let _ = conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
-
+        migrate_plaintext_if_needed(path, key)?;
+        let conn = open_encrypted(path, key)?;
         let fts = migrate(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
@@ -412,6 +422,99 @@ impl History {
     }
 }
 
+fn validate_key(key: &str) -> Result<()> {
+    if key.len() != 64 || !key.chars().all(|ch| ch.is_ascii_hexdigit()) {
+        return Err(crate::error::Error::msg(
+            "Kunci enkripsi riwayat tidak valid (harus 64 karakter hex)",
+        ));
+    }
+    Ok(())
+}
+
+fn open_encrypted(path: &Path, key: &str) -> Result<Connection> {
+    let conn = Connection::open(path)?;
+    conn.busy_timeout(Duration::from_secs(5))?;
+    conn.execute_batch(&format!("PRAGMA key = \"x'{key}'\";"))?;
+    // First real query validates the key / database format.
+    conn.query_row("SELECT count(*) FROM sqlite_master", [], |row| {
+        row.get::<_, i64>(0)
+    })?;
+    let _ = conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
+    Ok(conn)
+}
+
+fn sql_string(value: &str) -> String {
+    value.replace('\'', "''")
+}
+
+fn is_plaintext_database(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 16];
+    file.read_exact(&mut header).is_ok() && &header == SQLITE_PLAINTEXT_HEADER
+}
+
+/// Upgrades a legacy plaintext `history.db` to SQLCipher using the canonical
+/// `sqlcipher_export` flow. The original is only replaced after the encrypted
+/// copy has been verified, and no plaintext copy is left behind on success.
+fn migrate_plaintext_if_needed(path: &Path, key: &str) -> Result<()> {
+    if !path.exists() || !is_plaintext_database(path) {
+        return Ok(());
+    }
+    let tmp = path.with_extension("db.enc.tmp");
+    let _ = std::fs::remove_file(&tmp);
+    let cleanup_tmp = |tmp: &Path| {
+        let _ = std::fs::remove_file(tmp);
+        let _ = std::fs::remove_file(format!("{}-wal", tmp.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", tmp.display()));
+    };
+    cleanup_tmp(&tmp);
+
+    let result = (|| -> Result<()> {
+        let source = Connection::open(path)?;
+        source.busy_timeout(Duration::from_secs(5))?;
+        let _ = source.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        source.execute_batch(&format!(
+            "ATTACH DATABASE '{}' AS encrypted KEY \"x'{}'\";",
+            sql_string(&tmp.to_string_lossy()),
+            key
+        ))?;
+        source.execute_batch("SELECT sqlcipher_export('encrypted');")?;
+        source.execute_batch("DETACH DATABASE encrypted;")?;
+        source.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
+        drop(source);
+
+        // Verify the encrypted copy before replacing the original.
+        let check = open_encrypted(&tmp, key)?;
+        let count: i64 =
+            check.query_row("SELECT count(*) FROM interactions", [], |row| row.get(0))?;
+        let _ = check.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        drop(check);
+        tracing::info!(rows = count, "encrypted legacy history database");
+
+        let backup = path.with_extension("db.plain.bak");
+        let _ = std::fs::remove_file(&backup);
+        std::fs::rename(path, &backup)?;
+        if let Err(error) = std::fs::rename(&tmp, path) {
+            let _ = std::fs::rename(&backup, path);
+            return Err(error.into());
+        }
+        let _ = std::fs::remove_file(&backup);
+        for suffix in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{}", path.display(), suffix));
+            let _ = std::fs::remove_file(format!("{}{}", tmp.display(), suffix));
+        }
+        Ok(())
+    })();
+
+    if result.is_err() {
+        cleanup_tmp(&tmp);
+    }
+    result
+}
+
 fn map_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryItem> {
     Ok(HistoryItem {
         id: row.get(0)?,
@@ -552,8 +655,12 @@ mod tests {
 
     fn temp_history() -> (History, std::path::PathBuf) {
         let dir = unique_dir("rc-history");
-        let history = History::open(&dir.join("history.db")).unwrap();
+        let history = History::open_with_key(&dir.join("history.db"), &test_key()).unwrap();
         (history, dir)
+    }
+
+    fn test_key() -> String {
+        "0123456789abcdef".repeat(4)
     }
 
     /// Unique per test process and per call; removes leftovers from an earlier
@@ -819,7 +926,8 @@ mod tests {
             .unwrap();
         }
 
-        let history = History::open(&path).unwrap();
+        let history = History::open_with_key(&path, &test_key()).unwrap();
+        assert!(!is_plaintext_database(&path), "legacy DB must be encrypted");
         let detail = history.get(1).unwrap().unwrap();
         assert_eq!(detail.content, "old preview text");
         assert_eq!(detail.response, "old response");
@@ -847,6 +955,32 @@ mod tests {
         assert_eq!(history.get(id).unwrap().unwrap().content, "new text");
         assert_eq!(history.get(id).unwrap().unwrap().source, "screen");
 
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn database_file_is_encrypted_and_requires_the_right_key() {
+        let dir = unique_dir("rc-history-encrypted");
+        let path = dir.join("history.db");
+        {
+            let history = History::open_with_key(&path, &test_key()).unwrap();
+            history
+                .save("explain", "rahasia negara", "jawaban", "ollama", "m")
+                .unwrap();
+        }
+        assert!(!is_plaintext_database(&path));
+        let bytes = std::fs::read(&path).unwrap();
+        assert!(bytes.len() > 16);
+        assert!(!bytes.windows(15).any(|w| w == b"SQLite format 3"));
+        assert!(!bytes.windows(7).any(|w| w == b"rahasia"));
+
+        let wrong_key = "fedcba9876543210".repeat(4);
+        assert!(History::open_with_key(&path, &wrong_key).is_err());
+
+        let reopened = History::open_with_key(&path, &test_key()).unwrap();
+        let items = reopened.list(10, 0).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].action_id, "explain");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

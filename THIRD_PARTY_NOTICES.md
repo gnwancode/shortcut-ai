@@ -19,11 +19,13 @@ license metadata can be listed with `cargo metadata` or `cargo-deny`.
 | rfd | MIT OR Apache-2.0 | Native file dialogs |
 | single-instance | MIT OR Apache-2.0 | Single-instance mutex |
 | minisign-verify | MIT | Update signature verification |
+| getrandom | MIT OR Apache-2.0 | History encryption key generation |
 | reqwest | MIT OR Apache-2.0 | HTTP client |
 | tokio | MIT | Async runtime |
 | tokio-util | MIT | Cancellation tokens |
 | serde / serde_json | MIT OR Apache-2.0 | Serialization |
-| rusqlite (bundled SQLite) | MIT; SQLite public domain | Local history |
+| rusqlite (bundled SQLCipher 4) | MIT; SQLCipher BSD-3-Clause; OpenSSL Apache-2.0 | Encrypted local history + FTS5 |
+| openssl-src (via vendored OpenSSL) | MIT OR Apache-2.0; OpenSSL Apache-2.0 | SQLCipher crypto provider |
 | fernet | MIT OR Apache-2.0 | Legacy Python Fernet migration only |
 | image | MIT OR Apache-2.0 | Screenshot encoding |
 | base64 | MIT OR Apache-2.0 | Image payloads |

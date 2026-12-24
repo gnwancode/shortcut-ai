@@ -6,14 +6,15 @@
 ![egui](https://img.shields.io/badge/UI-egui%2Feframe%200.38-amber)
 ![Platform](https://img.shields.io/badge/Platform-Windows-blue)
 ![License](https://img.shields.io/badge/License-GPL--3.0--or--later-green)
-![Version](https://img.shields.io/badge/Version-2.0.0-amber)
+![Version](https://img.shields.io/badge/Version-2.1.0-amber)
 ![CI](https://github.com/gnwancode/shortcut-ai/actions/workflows/ci.yml/badge.svg)
 
-Version **2.0.0** migrates the desktop UI completely to **native Rust (eframe/egui + wgpu/DirectX 12)**.
-There is no Tauri, WebView2, HTML, JavaScript, or browser at runtime: the clipboard popup,
-screen capsule, result window, and settings are drawn directly by egui in one native
-executable. The **OpenCode Go** model-list fix (dropdown picker + 12-second probe timeout)
-is kept. Android ships separately in the
+Version **2.1.0** continues the **native Rust (eframe/egui + wgpu/DirectX 12)** desktop UI
+with no Tauri, WebView2, HTML, JavaScript, or browser at runtime. It adds Soft Dark/Light/System
+themes with Segoe UI typography, full **SQLCipher** encryption for `history.db`, update
+confirmation before installing, a truly isolated portable mode, a screen-capsule fix so the
+app never covers its own capture, and an optional purge on uninstall. The **OpenCode Go**
+model-list fix is kept. Android ships separately in the
 [Android v1.2.2 release](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2).
 
 > **Download:** [Releases](https://github.com/gnwancode/shortcut-ai/releases) —
@@ -41,12 +42,18 @@ is kept. Android ships separately in the
 ### 🎨 UX
 
 - Keyboard-first: `1–9`, `/`, `Esc`, `Ctrl+C`, `Ctrl+S`
-- First-run provider onboarding + **Test connection**
-- **Follow-up + Regenerate** in the result window
+- **Soft Dark** (default), **Light**, or **Follow System** theme; Segoe UI typography with larger, clearer text
+- First-run provider onboarding + **Test connection**; custom Base URL + model dropdowns from provider model lists
+- **Follow-up + Regenerate** in the result window; **Run again** for clipboard actions from history
 - Auto-paste back into the source app
-- Local history with FTS5 search, Markdown export, detail view with thumbnail
+- Drag & drop images onto the popup, or pick a file
+- **Start automatically at login** (hidden in tray)
+- Local history **encrypted with SQLCipher** + FTS5 search, Markdown export, detail view with thumbnail
 - **History retention** 7/30/90 days or forever, plus clear previews
-- Streaming answers with markdown (headings, lists, task lists, tables, code blocks, safe links), real cancellation, pin, tray, single instance (a second launch opens Settings)
+- Streaming answers with markdown (headings, lists, task lists, tables, syntax-highlighted code blocks, safe links), real cancellation, pin, tray, single instance
+- The screen capsule takes its screenshot **before** showing any window, so Shortcut AI never covers its own capture
+- Updates show version + release notes and wait for **Download & Install** confirmation
+- A second launch opens Settings
 
 ## AI providers
 
@@ -75,12 +82,12 @@ apps/desktop/         native Rust app:
   src/ui_screen.rs      screen capsule
   src/ui_result.rs      streaming result window + follow-up + export
   src/ui_settings.rs    settings (general, screen, providers, prompts, history, about)
-  src/theme.rs          obsidian/amber theme
-  src/markdown.rs       egui markdown renderer
-  src/capture.rs        screen capture orchestration
+  src/theme.rs          soft dark/light themes, Segoe UI typography
+  src/markdown.rs       egui markdown renderer + syntax highlighting
+  src/capture.rs        target capture (all app windows hidden before sampling pixels)
   src/clipboard.rs      text/image clipboard handling
-  src/update.rs         minisign-verified updater
-installer/            per-user NSIS installer script
+  src/update.rs         updater: manifest check → confirmation → download → minisign verify
+installer/            per-user NSIS installer script + portable.flag
 android/              sideload Android app (Kotlin + Compose + ML Kit)
 ```
 
@@ -102,8 +109,8 @@ Download from [Releases](https://github.com/gnwancode/shortcut-ai/releases):
 
 | File | Use |
 |---|---|
-| `Shortcut.AI_2.0.0_x64-setup.exe` | NSIS installer, per-user, no admin |
-| `shortcut-ai_2.0.0_x64-portable.zip` | Portable, extract and run `shortcut-ai.exe` |
+| `Shortcut.AI_2.1.0_x64-setup.exe` | NSIS installer, per-user, no admin |
+| `shortcut-ai_2.1.0_x64-portable.zip` | Portable: extract and run `shortcut-ai.exe`. Includes `portable.flag` so data + keys stay in `.\data` (DPAPI-encrypted) instead of the machine Credential Manager |
 | `latest.json` + `.sig` | Signed minisign update manifest |
 | [Android v1.2.2](https://github.com/gnwancode/shortcut-ai/releases/tag/android-v1.2.2) | Sideload APK for Android 12+ |
 
@@ -118,7 +125,7 @@ The source is public, so you can also build it yourself.
 
 ## Run
 
-Requirements: **Windows 10/11** with DirectX 12 (GPU or WARP), and **Rust 1.95+** to build.
+Runtime requirements: **Windows 10/11** with DirectX 12 (GPU or WARP). Building from source needs **Rust 1.95+** and **Perl** (used by `openssl-src` when compiling vendored SQLCipher/OpenSSL). NSIS is only needed to build the installer.
 
 ```bat
 start.bat
@@ -135,15 +142,19 @@ Default hotkeys: `Ctrl+Shift+Q` (clipboard) and `Ctrl+Shift+S` (screen). Global 
 
 ## Build the installer
 
-Requires [NSIS 3](https://nsis.sourceforge.io/) (`makensis` in `PATH`):
+Requires [NSIS 3](https://nsis.sourceforge.io/) (`makensis` in `PATH`) and Perl (see above):
 
 ```powershell
 cargo build --release --locked -p shortcut-ai
 New-Item -ItemType Directory -Force dist | Out-Null
-makensis /DVERSION=2.0.0 installer\shortcut-ai.nsi
+makensis /DVERSION=2.1.0 installer\shortcut-ai.nsi
 ```
 
-Output: `dist\Shortcut.AI_2.0.0_x64-setup.exe`.
+Output: `dist\Shortcut.AI_2.1.0_x64-setup.exe`. The installer offers an optional **Desktop shortcut**
+component, stops a running instance before replacing files, and keeps user data during updates.
+
+**Uninstall:** personal data and API keys are kept unless you choose **Yes** in the interactive
+uninstaller, or run `uninstall.exe /S /PURGE=1` (silent purge). Plain `/S` keeps data like an update.
 
 The `.github/workflows/release.yml` workflow (tag `vX.Y.Z`) runs tests, builds the release
 binary, builds the NSIS installer, signs it with the minisign key
@@ -154,8 +165,10 @@ binary, builds the NSIS installer, signs it with the minisign key
 
 - **No HTTP server / WebView.** Native Rust UI, no web content or IPC.
 - **AI output links** are limited to `http`, `https`, `mailto` and opened by the OS shell.
-- **API keys** live in the **Windows Credential Manager** (DPAPI), never in `config.json`.
-- **Signed updates**: the installer is verified against the minisign public key embedded in the app before running silently; build checksums are still published.
+- **API keys** live in the **Windows Credential Manager** (DPAPI), never in `config.json`; portable mode stores them inside a DPAPI-protected `secrets.dat` in its local data folder.
+- **SQLCipher-encrypted history** with a random 256-bit key stored in Credential Manager/DPAPI. Legacy plaintext databases are migrated automatically once and the plaintext copy is removed.
+- **Signed updates**: manifests must come from this project's GitHub Releases, the version in the minisign trusted comment must match the manifest, and the installer is fully verified before running silently after user confirmation.
+- **Logs** are pruned after 14 days; screen text/prompts are never written to logs.
 - **On-demand screen capture**: no background capture, no network until an action is chosen.
 - **App denylist** + UIA password-field detection + API key/bearer/email/card redaction (Luhn) **in text**; screenshots included for vision actions are sent as-is.
 - **Prompt injection**: screen content is wrapped in `<screen_context>` and marked as untrusted data; it cannot trigger tools automatically.
@@ -169,7 +182,8 @@ Everything stays in `~/.shortcut-ai` (override with `SHORTCUT_AI_DATA`; legacy `
 |---|---|
 | `config.json` | Old shape + screen fields; API keys stay placeholders |
 | `custom_prompts.json` | Old prompts + 8 screen actions + custom prompts |
-| `history.db` | Old schema + `source/app/title/url` + `screen_thumbs` |
+| `history.db` | SQLCipher-encrypted; old schema + `source/app/title/url` + `screen_thumbs`; legacy plaintext auto-migrated |
+| `secrets.dat` | Portable mode only: DPAPI-encrypted credentials map (replaces Credential Manager) |
 | Credential Manager | Targets `shortcut-ai` / `provider@shortcut-ai`; one-time migration from `rightclick-ai` / Python |
 | `keys.json` + `.encryption_key` | Legacy Fernet store decrypted once and moved to the vault |
 
@@ -183,7 +197,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-**77 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, minisign signature verification, and screen text cleanup.
+**83 tests** cover detection, prompts, config/history migration, FTS (including offset pagination), wildcard escaping, a real Python Fernet token, UTF-16 Credential Manager, DPAPI, 24-hour thumbnails, history retention, all provider stream parsers, Anthropic/Gemini system messages, explicit credential clearing, v1.0 folder/credential migration, SQLCipher encryption/plaintext migration/wrong-key rejection, minisign signature + signed-version verification, and multi-monitor/DPI window placement.
 
 Context probe:
 
